@@ -1039,6 +1039,10 @@ namespace PalCalc.UI.Localization {
         /// <summary>
         ///   Looks up a localized string similar to .
         /// </summary>
+        LC_SAVE_PROPERTY_DETECTED_PLAYER_NAME,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
         LC_SAVE_PROPERTY_DETECTED_PLAYERS,
         /// <summary>
         ///   Looks up a localized string similar to .

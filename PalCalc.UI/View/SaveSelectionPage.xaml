@@ -25,6 +25,8 @@
         <vmc:CollectionVisibilityConverter x:Key="CVC" />
         <vmc:CollectionVisibilityConverter x:Key="CVC_Negate" Negate="True" />
 
+        <Style x:Key="SaveDetailsTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}" />
+
         <DataTemplate x:Key="EmptyTemplate" />
 
         <!-- ICON TEMPLATES -->
@@ -326,7 +328,7 @@
                             <vu:GridTable.Columns>
                                 <vu:GridTableColumn Width="Auto">
                                     <vu:GridTableColumn.Resources>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource SaveDetailsTextBlockStyle}">
                                             <Setter Property="Foreground" Value="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
                                         </Style>
                                     </vu:GridTableColumn.Resources>
@@ -366,7 +368,7 @@
 
                         <!-- "Detected Players" section -->
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                             <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_DETECTED_PLAYERS}"
                                        FontWeight="Bold" VerticalAlignment="Center" />
                             <Viewbox Width="12" Height="12" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -393,58 +395,72 @@
                             </TextBlock.Style>
                         </TextBlock>
 
-                        <StackPanel Grid.IsSharedSizeScope="True"
-                                    Visibility="{Binding SelectedSave.PlayerDetails, Converter={StaticResource CVC}}">
-                            <Grid Margin="0,0,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="PlayerSaveFile" />
-                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DpsFile" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="1" Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_SAVE_FILE}"
-                                           Foreground="Gray" Margin="0,0,12,0" />
-                                <TextBlock Grid.Column="2" Text="{itl:LocalizedText LC_PAL_LOC_DPS_FULL}"
-                                           Foreground="Gray" />
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding SelectedSave.PlayerDetails}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,0,0,4">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlayerSaveFile" />
-                                                <ColumnDefinition Width="Auto" SharedSizeGroup="DpsFile" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,0,8,0" />
-                                            <TextBlock Grid.Column="1" Margin="0,0,12,0">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasPlayerSaveFile}" Value="True">
-                                                                <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <TextBlock Grid.Column="2">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasDpsFile}" Value="True">
-                                                                <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                        <vu:GridTable RowSpacing="4" ColumnSpacing="12"
+                                      ItemsSource="{Binding SelectedSave.PlayerDetails}"
+                                      Visibility="{Binding SelectedSave.PlayerDetails, Converter={StaticResource CVC}}"
+                                      HorizontalAlignment="Left">
+                            <vu:GridTable.Columns>
+                                <vu:GridTableColumn Width="Auto" />
+                                <vu:GridTableColumn Width="16" vu:AcceptsRowContent="False" />
+                                <vu:GridTableColumn Width="Auto" />
+                                <vu:GridTableColumn Width="Auto" />
+                            </vu:GridTable.Columns>
+                            <vu:GridTable.ItemTemplate>
+                                <DataTemplate>
+                                    <vu:GridRow>
+                                        <TextBlock Text="{Binding Name}" />
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasPlayerSaveFile}" Value="True">
+                                                            <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasDpsFile}" Value="True">
+                                                            <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </vu:GridRow>
+                                </DataTemplate>
+                            </vu:GridTable.ItemTemplate>
+
+                            <!-- Initial GridRow acts as a header -->
+                            <vu:GridRow>
+                                <vu:GridRow.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SaveDetailsTextBlockStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                        <Setter Property="Margin" Value="0,0,0,2" />
+                                    </Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer1BorderBrush}}" />
+                                        <Setter Property="BorderThickness" Value="0,0,0,0.75" />
+                                    </Style>
+                                </vu:GridRow.Resources>
+
+                                <Border>
+                                    <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_DETECTED_PLAYER_NAME}" />
+                                </Border>
+                                <Border>
+                                    <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_SAVE_FILE}" />
+                                </Border>
+                                <Border>
+                                    <TextBlock Text="{itl:LocalizedText LC_PAL_LOC_DPS_FULL}" />
+                                </Border>
+                            </vu:GridRow>
+                        </vu:GridTable>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,11 +12,13 @@ using System.Windows.Markup;
 namespace PalCalc.UI.View.Utils
 {
     /// <summary>
-    /// Lays out declarative rows in shared columns. Each row fills the content columns in order.
+    /// Lays out rows in shared columns. Each row fills the content columns in order.
     /// Collapsed cells keep their slots. Collapsed rows take up no space.
     /// </summary>
     /// 
     /// <remarks>
+    ///     <see cref="ItemsSource"/> appends rows after the declared rows.
+    ///     <see cref="ItemTemplate"/> must produce a <see cref="GridRow"/> bound to the item.
     ///     "Reserved" columns are ignored when the control decides which columns to place content in.
     ///     A column is reserved if either CellTemplate or SpanningTemplate are specified, or <c>AcceptsRowContent="False"</c>.
     ///     <see cref="GridTableColumn.CellTemplate"/> renders per row with the row's data context.
@@ -49,6 +53,7 @@ namespace PalCalc.UI.View.Utils
     ///     </vu:GridTableColumn.CellTemplate>
     /// </vu:GridTableColumn>
     /// ]]></code>
+    /// </example>
     /// 
     /// <example>
     /// <code><![CDATA[
@@ -67,10 +72,18 @@ namespace PalCalc.UI.View.Utils
     {
         public static readonly DependencyProperty RowSpacingProperty = RegisterSpacing(nameof(RowSpacing));
         public static readonly DependencyProperty ColumnSpacingProperty = RegisterSpacing(nameof(ColumnSpacing));
+        public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
+            nameof(ItemsSource), typeof(IEnumerable), typeof(GridTable),
+            new PropertyMetadata(null, OnItemsSourceChanged));
+        public static readonly DependencyProperty ItemTemplateProperty = DependencyProperty.Register(
+            nameof(ItemTemplate), typeof(DataTemplate), typeof(GridTable),
+            new PropertyMetadata(null, (table, _) => ((GridTable)table).InvalidateItemRows()));
 
         private readonly HashSet<GridRow> observedRows = [];
         private readonly HashSet<GridTableColumn> observedColumns = [];
         private readonly List<Border> cellHosts = [];
+        private List<GridRow> itemRows = [];
+        private bool needsItemRows = true;
         private bool needsRebuild = true;
 
         public GridTable()
@@ -81,6 +94,52 @@ namespace PalCalc.UI.View.Utils
 
         public ObservableCollection<GridRow> Rows { get; } = [];
         public ObservableCollection<GridTableColumn> Columns { get; } = [];
+
+        public IEnumerable ItemsSource
+        {
+            get => (IEnumerable)GetValue(ItemsSourceProperty);
+            set => SetValue(ItemsSourceProperty, value);
+        }
+
+        public DataTemplate ItemTemplate
+        {
+            get => (DataTemplate)GetValue(ItemTemplateProperty);
+            set => SetValue(ItemTemplateProperty, value);
+        }
+
+        private static void OnItemsSourceChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+        {
+            var table = (GridTable)target;
+            if (args.OldValue is INotifyCollectionChanged oldSource)
+                CollectionChangedEventManager.RemoveHandler(oldSource, table.OnItemsChanged);
+            if (args.NewValue is INotifyCollectionChanged newSource)
+                CollectionChangedEventManager.AddHandler(newSource, table.OnItemsChanged);
+            table.InvalidateItemRows();
+        }
+
+        private void OnItemsChanged(object sender, NotifyCollectionChangedEventArgs args) => InvalidateItemRows();
+
+        private void InvalidateItemRows()
+        {
+            needsItemRows = true;
+            InvalidateTable();
+        }
+
+        private List<GridRow> CreateItemRows()
+        {
+            if (ItemsSource == null) return [];
+
+            var rows = new List<GridRow>();
+            foreach (var item in ItemsSource)
+            {
+                if (ItemTemplate?.LoadContent() is not GridRow row)
+                    throw new InvalidOperationException("GridTable.ItemTemplate must produce a GridRow.");
+
+                row.DataContext = item;
+                rows.Add(row);
+            }
+            return rows;
+        }
 
         public double RowSpacing
         {
@@ -120,9 +179,16 @@ namespace PalCalc.UI.View.Utils
 
         private void Rebuild()
         {
+            if (needsItemRows)
+            {
+                needsItemRows = false;
+                itemRows = CreateItemRows();
+            }
+
+            var rows = Rows.Concat(itemRows).ToList();
             var tracks = BuildTracks();
             var contentTracks = tracks.Where(track => track.Column?.AllowsRowContent == true).ToList();
-            foreach (var row in Rows)
+            foreach (var row in rows)
             {
                 if (row.Cells.Count > contentTracks.Count)
                     throw new InvalidOperationException("A GridRow has more cells than the GridTable has content columns.");
@@ -133,7 +199,7 @@ namespace PalCalc.UI.View.Utils
             observedRows.Clear();
             observedColumns.Clear();
 
-            foreach (var row in Rows.Distinct())
+            foreach (var row in rows.Distinct())
             {
                 observedRows.Add(row);
                 row.LayoutChanged += InvalidateTable;
@@ -153,7 +219,7 @@ namespace PalCalc.UI.View.Utils
             foreach (var track in tracks)
                 ColumnDefinitions.Add(track.Definition);
 
-            foreach (var row in Rows)
+            foreach (var row in rows)
             {
                 // The row itself stays in the tree so its bindings work even while it's collapsed.
                 Children.Add(row);
@@ -169,7 +235,7 @@ namespace PalCalc.UI.View.Utils
                 for (var index = 0; index < row.Cells.Count; index++)
                 {
                     var track = contentTracks[index];
-                    var host = new Border { Resources = track.Column.Resources, Child = row.Cells[index] };
+                    var host = new Border { Resources = GetCellResources(track.Column, row), Child = row.Cells[index] };
                     host.SetBinding(DataContextProperty, new Binding(nameof(DataContext)) { Source = row });
                     host.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = row });
                     cellHosts.Add(host);
@@ -181,7 +247,7 @@ namespace PalCalc.UI.View.Utils
                     if (track.Column?.CellTemplate is { } template)
                     {
                         var cell = CreateTemplateCell(template, row);
-                        cell.Resources = track.Column.Resources;
+                        cell.Resources = GetCellResources(track.Column, row);
                         cell.SetBinding(VisibilityProperty, new Binding(nameof(Visibility)) { Source = row });
                         AddCell(cell, rowIndex, track.Index);
                     }
@@ -236,6 +302,16 @@ namespace PalCalc.UI.View.Utils
             }
 
             return tracks;
+        }
+
+        private static ResourceDictionary GetCellResources(GridTableColumn column, GridRow row)
+        {
+            // The cell hosts are siblings of the row, so include its resources explicitly.
+            // WPF searches merged dictionaries in reverse order, giving the row precedence.
+            return new ResourceDictionary
+            {
+                MergedDictionaries = { column.Resources, row.Resources },
+            };
         }
 
         private static ContentPresenter CreateTemplateCell(DataTemplate template, FrameworkElement context)

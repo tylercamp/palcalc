@@ -1210,6 +1210,9 @@ When connecting to another person's multiplayer world, Palworld does not downloa
   <data name="LC_SAVE_PROPERTY_PLAYER_SAVE_FILE" xml:space="preserve">
     <value>Full Save File</value>
   </data>
+  <data name="LC_SAVE_PROPERTY_DETECTED_PLAYER_NAME" xml:space="preserve">
+    <value>Name</value>
+  </data>
   <data name="LC_SAVE_PROPERTY_SAVE_ID" xml:space="preserve">
     <value>Game ID</value>
   </data>
