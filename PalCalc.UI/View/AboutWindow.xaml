@@ -1,9 +1,10 @@
-﻿<adonisControls:AdonisWindow x:Class="PalCalc.UI.View.AboutWindow"
+<adonisControls:AdonisWindow x:Class="PalCalc.UI.View.AboutWindow"
                              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                              xmlns:v="clr-namespace:PalCalc.UI.View"
+                             xmlns:vu="clr-namespace:PalCalc.UI.View.Utils"
                              xmlns:adonisControls="clr-namespace:AdonisUI.Controls;assembly=AdonisUI"
                              xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI"
                              mc:Ignorable="d"
@@ -113,71 +114,71 @@
         <Separator />
 
         <Label FontWeight="Bold" FontSize="12">Translations</Label>
-        <Grid Margin="0,8,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="1*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition />
-                <RowDefinition Height="8" />
-                <RowDefinition />
-                <RowDefinition Height="8" />
-                <RowDefinition />
-                <RowDefinition Height="8" />
-                <RowDefinition />
-            </Grid.RowDefinitions>
-
-            <Border Grid.Column="1" Grid.RowSpan="999" Width="1" Background="Gray" />
+        <vu:GridTable Margin="0,8,0,0" RowSpacing="8">
+            <vu:GridTable.Columns>
+                <vu:GridTableColumn />
+                <vu:GridTableColumn Width="Auto">
+                    <vu:GridTableColumn.SpanningTemplate>
+                        <DataTemplate>
+                            <Border Width="1" Background="Gray" />
+                        </DataTemplate>
+                    </vu:GridTableColumn.SpanningTemplate>
+                </vu:GridTableColumn>
+                <vu:GridTableColumn />
+            </vu:GridTable.Columns>
 
             <!-- zh-Hans -->
-            <Label Grid.Row="0" Grid.Column="0" VerticalContentAlignment="Center">
-                中文 (简体) | zh-Hans
-            </Label>
-            <StackPanel Grid.Row="0" Grid.Column="2">
-                <TextBlock>
-                    在这251秒赌上我的一起
-                    <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/70">(1)</v:Weblink>
-                </TextBlock>
-                <TextBlock>
-                    Narugakuruga
-                    <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/87">(1)</v:Weblink>
-                </TextBlock>
-            </StackPanel>
-
+            <vu:GridRow>
+                <Label VerticalContentAlignment="Center">
+                    中文 (简体) | zh-Hans
+                </Label>
+                <StackPanel>
+                    <TextBlock>
+                        在这251秒赌上我的一起
+                        <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/70">(1)</v:Weblink>
+                    </TextBlock>
+                    <TextBlock>
+                        Narugakuruga
+                        <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/87">(1)</v:Weblink>
+                    </TextBlock>
+                </StackPanel>
+            </vu:GridRow>
             <!-- ko -->
-            <Label Grid.Row="2" Grid.Column="0" VerticalContentAlignment="Center">
-                한국어 | ko
-            </Label>
-            <StackPanel Grid.Row="2" Grid.Column="2">
-                <TextBlock>
-                    moroa2017
-                    <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/158">(1)</v:Weblink>
-                </TextBlock>
-            </StackPanel>
-
+            <vu:GridRow>
+                <Label VerticalContentAlignment="Center">
+                    한국어 | ko
+                </Label>
+                <StackPanel>
+                    <TextBlock>
+                        moroa2017
+                        <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/158">(1)</v:Weblink>
+                    </TextBlock>
+                </StackPanel>
+            </vu:GridRow>
             <!-- tr -->
-            <Label Grid.Row="4" Grid.Column="0" VerticalContentAlignment="Center">
-                Türkçe | tr
-            </Label>
-            <StackPanel Grid.Row="4" Grid.Column="2">
-                <TextBlock>
-                    Elderly-Emre
-                    <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/180">(1)</v:Weblink>
-                </TextBlock>
-            </StackPanel>
-
+            <vu:GridRow>
+                <Label VerticalContentAlignment="Center">
+                    Türkçe | tr
+                </Label>
+                <StackPanel>
+                    <TextBlock>
+                        Elderly-Emre
+                        <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/180">(1)</v:Weblink>
+                    </TextBlock>
+                </StackPanel>
+            </vu:GridRow>
             <!-- ja -->
-            <Label Grid.Row="6" Grid.Column="0" VerticalContentAlignment="Center">
-                日本語 | ja
-            </Label>
-            <StackPanel Grid.Row="6" Grid.Column="2">
-                <TextBlock>
-                    yknn-888
-                    <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/240">(1)</v:Weblink>
-                </TextBlock>
-            </StackPanel>
-        </Grid>
+            <vu:GridRow>
+                <Label VerticalContentAlignment="Center">
+                    日本語 | ja
+                </Label>
+                <StackPanel>
+                    <TextBlock>
+                        yknn-888
+                        <v:Weblink Uri="https://github.com/tylercamp/palcalc/pull/240">(1)</v:Weblink>
+                    </TextBlock>
+                </StackPanel>
+            </vu:GridRow>
+        </vu:GridTable>
     </StackPanel>
 </adonisControls:AdonisWindow>
