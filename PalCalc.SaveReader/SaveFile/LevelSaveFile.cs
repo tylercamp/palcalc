@@ -33,6 +33,17 @@ namespace PalCalc.SaveReader.SaveFile
     {
         private static ILogger logger = Log.ForContext<LevelSaveFile>();
 
+        public IReadOnlyDictionary<string, string> ReadPlayerNames()
+        {
+            var visitor = new WorldSaveData_CharacterInstanceVisitor();
+            VisitGvas(visitor);
+
+            return visitor.Result
+                .Where(character => character.IsPlayer)
+                .GroupBy(character => character.PalInstanceId.PlayerUId.ToString())
+                .ToDictionary(group => group.Key, group => group.First().NickName);
+        }
+
         public virtual RawLevelSaveData ReadRawCharacterData()
         {
             logger.Debug("Reading raw Level.sav data");

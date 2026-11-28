@@ -1039,7 +1039,23 @@ namespace PalCalc.UI.Localization {
         /// <summary>
         ///   Looks up a localized string similar to .
         /// </summary>
+        LC_SAVE_PROPERTY_DETECTED_PLAYERS,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
+        LC_SAVE_PROPERTY_FILE_AVAILABLE,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
+        LC_SAVE_PROPERTY_FILE_NOT_FOUND,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
         LC_SAVE_PROPERTY_LAST_MODIFIED,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
+        LC_SAVE_PROPERTY_NO_PLAYERS,
         /// <summary>
         ///   Looks up a localized string similar to .
         /// </summary>
@@ -1048,6 +1064,10 @@ namespace PalCalc.UI.Localization {
         ///   Looks up a localized string similar to .
         /// </summary>
         LC_SAVE_PROPERTY_PLAYER_NAME,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
+        LC_SAVE_PROPERTY_PLAYER_SAVE_FILE,
         /// <summary>
         ///   Looks up a localized string similar to .
         /// </summary>

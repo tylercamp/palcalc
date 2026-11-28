@@ -1195,6 +1195,21 @@ When connecting to another person's multiplayer world, Palworld does not downloa
   <data name="LC_SAVE_PROPERTY_LAST_MODIFIED" xml:space="preserve">
     <value>Modified</value>
   </data>
+  <data name="LC_SAVE_PROPERTY_FILE_AVAILABLE" xml:space="preserve">
+    <value>Available</value>
+  </data>
+  <data name="LC_SAVE_PROPERTY_FILE_NOT_FOUND" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="LC_SAVE_PROPERTY_DETECTED_PLAYERS" xml:space="preserve">
+    <value>Detected Players</value>
+  </data>
+  <data name="LC_SAVE_PROPERTY_NO_PLAYERS" xml:space="preserve">
+    <value>No players detected</value>
+  </data>
+  <data name="LC_SAVE_PROPERTY_PLAYER_SAVE_FILE" xml:space="preserve">
+    <value>Full Save File</value>
+  </data>
   <data name="LC_SAVE_PROPERTY_SAVE_ID" xml:space="preserve">
     <value>Game ID</value>
   </data>

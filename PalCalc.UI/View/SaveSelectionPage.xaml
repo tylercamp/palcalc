@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="PalCalc.UI.View.SaveSelectionPage"
+<UserControl x:Class="PalCalc.UI.View.SaveSelectionPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -8,6 +8,7 @@
              xmlns:vm="clr-namespace:PalCalc.UI.ViewModel"
              xmlns:mvm="clr-namespace:PalCalc.UI.ViewModel.Mapped"
              xmlns:msvm="clr-namespace:PalCalc.UI.ViewModel.Mapped.Saves"
+             xmlns:ssvm="clr-namespace:PalCalc.UI.ViewModel.SaveSelection"
              xmlns:vmc="clr-namespace:PalCalc.UI.ViewModel.Converters"
              xmlns:itl="clr-namespace:PalCalc.UI.Localization"
              xmlns:materialIcons="clr-namespace:Material.Icons.WPF;assembly=Material.Icons.WPF"
@@ -51,7 +52,7 @@
                                        />
         
         <!-- LOCATION NOTICE TEMPLATES - NO SAVES -->
-        <DataTemplate x:Key="SteamNoSavesTemplate" DataType="ssvm:SavesCollectionViewModel">
+        <DataTemplate x:Key="SteamNoSavesTemplate" DataType="{x:Type msvm:SavesCollectionViewModel}">
             <TextBlock Text="{itl:LocalizedText LC_SAVE_LOCATION_STEAM_INSTALL}"
                        TextWrapping="Wrap"
                        Padding="{adonisUi:Space 2}"
@@ -60,7 +61,7 @@
                        />
         </DataTemplate>
         
-        <DataTemplate x:Key="XboxNoSavesTemplate" DataType="ssvm:SavesCollectionViewModel">
+        <DataTemplate x:Key="XboxNoSavesTemplate" DataType="{x:Type msvm:SavesCollectionViewModel}">
             <TextBlock TextWrapping="Wrap"
                        Padding="{adonisUi:Space 2}"
                        Visibility="{Binding AvailableSaves, Converter={StaticResource CVC_Negate}}"
@@ -138,7 +139,7 @@
                      d:SelectedIndex="1"
                      Margin="{adonisUi:Space 1, 1}">
                 <ListBox.ItemTemplate>
-                    <DataTemplate DataType="ssvm:SavesCollectionViewModel">
+                    <DataTemplate DataType="{x:Type msvm:SavesCollectionViewModel}">
                         <StackPanel Margin="4,6" Orientation="Horizontal" vu:StackPanelExtensions.Spacing="12">
                             <ContentPresenter Content="{Binding SaveType}"
                                               ContentTemplateSelector="{StaticResource IconTemplateSelector}"
@@ -234,7 +235,7 @@
                          SelectedItem="{Binding SelectedSave}"
                          d:SelectedIndex="0">
                     <ListBox.ItemTemplate>
-                        <DataTemplate DataType="ssvm:SaveGameViewModel">
+                        <DataTemplate DataType="{x:Type ssvm:SaveGameViewModel}">
                             <StackPanel Orientation="Horizontal" Margin="4,6">
                                 <TextBlock Text="{itl:LocalizedText LC_SAVE_WARNING}"
                                            Visibility="{Binding IsValid, Converter={StaticResource VVC_Negate}}"
@@ -319,68 +320,133 @@
                 </ItemsControl>
 
                 <!-- Properties -->
-                <StackPanel Grid.Row="2" Margin="{adonisUi:Space 1}">
-                    <!-- TODO - Better general styling + XAML structure -->
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_NAME}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.MainPlayerName}" />
-                    </Grid>
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="{adonisUi:Space 1}">
+                        <vu:GridTable RowSpacing="4" ColumnSpacing="16" Margin="0,0,0,24">
+                            <vu:GridTable.Columns>
+                                <vu:GridTableColumn Width="Auto">
+                                    <vu:GridTableColumn.Resources>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Foreground" Value="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                                        </Style>
+                                    </vu:GridTableColumn.Resources>
+                                </vu:GridTableColumn>
+                                <vu:GridTableColumn Width="*" />
+                            </vu:GridTable.Columns>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_NAME}" />
+                                <TextBlock Text="{Binding SelectedSave.MainPlayerName}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_LEVEL}" />
+                                <TextBlock Text="{Binding SelectedSave.MainPlayerLevel}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_WORLD_NAME}" />
+                                <TextBlock Text="{Binding SelectedSave.WorldName}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_WORLD_DAY}" />
+                                <TextBlock Text="{Binding SelectedSave.DayNumber}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_LAST_MODIFIED}" />
+                                <TextBlock Text="{Binding SelectedSave.LastModified, StringFormat={}{0:G}}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_SAVE_ID}" />
+                                <TextBlock Text="{Binding SelectedSave.Value.GameId}" />
+                            </vu:GridRow>
+                            <vu:GridRow>
+                                <TextBlock Text="{itl:LocalizedText LC_PAL_LOC_GPS_FULL}" />
+                                <TextBlock Text="{Binding SelectedSave.Parent.GlobalPalboxStatus.Value}" />
+                            </vu:GridRow>
+                        </vu:GridTable>
 
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_LEVEL}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.MainPlayerLevel}" />
-                    </Grid>
 
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_WORLD_NAME}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.WorldName}" />
-                    </Grid>
+                        <!-- "Detected Players" section -->
 
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_WORLD_DAY}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.DayNumber}" />
-                    </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_DETECTED_PLAYERS}"
+                                       FontWeight="Bold" VerticalAlignment="Center" />
+                            <Viewbox Width="12" Height="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                     Visibility="{Binding SelectedSave.IsLoadingPlayerDetails, Converter={StaticResource BVC}}">
+                                <ContentControl ContentTemplate="{DynamicResource {x:Static adonisUi:Templates.LoadingCircle}}"
+                                                Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}"
+                                                Focusable="False" />
+                            </Viewbox>
+                        </StackPanel>
+                        <TextBlock Text="{itl:LocalizedText LC_SAVE_PROPERTY_NO_PLAYERS}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding SelectedSave.IsLoadingPlayerDetails}" Value="False" />
+                                                <Condition Binding="{Binding SelectedSave.PlayerDetails.Count}" Value="0" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
-                    <Grid Margin="0,0,0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_LAST_MODIFIED}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.LastModified, StringFormat={}{0:G}}" />
-                    </Grid>
-
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="6" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{itl:LocalizedText LC_SAVE_PROPERTY_SAVE_ID}" Foreground="Gray" />
-                        <TextBlock Grid.Column="2" Text="{Binding SelectedSave.Value.GameId}" />
-                    </Grid>
-                </StackPanel>
+                        <StackPanel Grid.IsSharedSizeScope="True"
+                                    Visibility="{Binding SelectedSave.PlayerDetails, Converter={StaticResource CVC}}">
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="PlayerSaveFile" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="DpsFile" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="{itl:LocalizedText LC_SAVE_PROPERTY_PLAYER_SAVE_FILE}"
+                                           Foreground="Gray" Margin="0,0,12,0" />
+                                <TextBlock Grid.Column="2" Text="{itl:LocalizedText LC_PAL_LOC_DPS_FULL}"
+                                           Foreground="Gray" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding SelectedSave.PlayerDetails}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="PlayerSaveFile" />
+                                                <ColumnDefinition Width="Auto" SharedSizeGroup="DpsFile" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                                            <TextBlock Grid.Column="1" Margin="0,0,12,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasPlayerSaveFile}" Value="True">
+                                                                <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="2">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_NOT_FOUND}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasDpsFile}" Value="True">
+                                                                <Setter Property="Text" Value="{itl:LocalizedText LC_SAVE_PROPERTY_FILE_AVAILABLE}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Grid>
     </GroupBox>

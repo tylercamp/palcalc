@@ -1,16 +1,10 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using PalCalc.SaveReader;
 using PalCalc.UI.Model;
-using PalCalc.UI.ViewModel.Mapped;
 using PalCalc.UI.ViewModel.Mapped.Saves;
 using PalCalc.UI.ViewModel.SaveSelection;
-using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Linq;
-using System.Windows;
 
 namespace PalCalc.UI.ViewModel
 {
@@ -29,6 +23,27 @@ namespace PalCalc.UI.ViewModel
 
         [ObservableProperty]
         private SaveGameViewModel selectedSave;
+
+        partial void OnSelectedSaveChanged(SaveGameViewModel oldValue, SaveGameViewModel newValue)
+        {
+            if (oldValue != null) oldValue.PropertyChanged -= SelectedSavePropertyChanged;
+            if (newValue != null) newValue.PropertyChanged += SelectedSavePropertyChanged;
+            RefreshSelectedSaveDetails();
+        }
+
+        private void SelectedSavePropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName is nameof(SaveGameViewModel.LastModified) or nameof(SaveGameViewModel.HasChanges))
+                RefreshSelectedSaveDetails();
+        }
+
+        private void RefreshSelectedSaveDetails()
+        {
+            if (SelectedSave == null) return;
+
+            SelectedSave.Parent.RefreshGlobalPalboxStatus();
+            _ = SelectedSave.RefreshPlayerDetailsAsync();
+        }
 
         [ObservableProperty]
         private CommonSaveOperationsViewModel commonSelectedSaveOperations;

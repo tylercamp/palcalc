@@ -9,11 +9,17 @@ using PalCalc.UI.ViewModel.Mapped.Saves;
 using PalCalc.UI.ViewModel.Mapped.Saves.Detection;
 using Serilog;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace PalCalc.UI.ViewModel.SaveSelection
 {
+    public record SavePlayerDetails(string Name, bool HasPlayerSaveFile, bool HasDpsFile);
+
     public partial class SaveGameViewModel : ObservableObject
     {
         private static readonly ILogger logger = Log.ForContext<SaveGameViewModel>();
@@ -158,6 +164,93 @@ namespace PalCalc.UI.ViewModel.SaveSelection
 
         public ISaveGame Value { get; }
         public DateTime LastModified => Value.LastModified;
+
+        [ObservableProperty]
+        private IReadOnlyList<SavePlayerDetails> playerDetails = [];
+
+        [ObservableProperty]
+        private bool isLoadingPlayerDetails;
+
+        private int playerDetailsRequest;
+
+        internal async Task RefreshPlayerDetailsAsync()
+        {
+            var request = ++playerDetailsRequest;
+            IsLoadingPlayerDetails = true;
+            PlayerDetails = [];
+
+            try
+            {
+                var details = await Task.Run(ReadPlayerDetails);
+                if (request == playerDetailsRequest)
+                    PlayerDetails = details;
+            }
+            catch (Exception ex)
+            {
+                logger.Warning(ex, "Error reading player details for {SaveId}", Value.GameId);
+            }
+            finally
+            {
+                if (request == playerDetailsRequest)
+                    IsLoadingPlayerDetails = false;
+            }
+        }
+
+        private IReadOnlyList<SavePlayerDetails> ReadPlayerDetails()
+        {
+            if (Value is VirtualSaveGame) return [];
+
+            IReadOnlyDictionary<string, string> names = new Dictionary<string, string>();
+            try
+            {
+                if (Value.IsValid)
+                    names = Value.Level.ReadPlayerNames();
+            }
+            catch (Exception ex)
+            {
+                logger.Warning(ex, "Error reading player names for {SaveId}", Value.GameId);
+            }
+
+            var filesByPlayer = new Dictionary<string, (bool HasPlayerSaveFile, bool HasDpsFile)>(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Value.Players)
+            {
+                string playerId = null;
+                try
+                {
+                    playerId = file.ReadPlayerContent()?.PlayerId;
+                }
+                catch (Exception ex)
+                {
+                    logger.Warning(ex, "Error reading player metadata for {SaveId}", Value.GameId);
+                }
+
+                playerId ??= Path.GetFileNameWithoutExtension(file.FilePaths.FirstOrDefault());
+                if (string.IsNullOrEmpty(playerId)) continue;
+
+                var previouslyFound = filesByPlayer.GetValueOrDefault(playerId);
+                filesByPlayer[playerId] = (
+                    previouslyFound.HasPlayerSaveFile || file.Exists,
+                    previouslyFound.HasDpsFile || file.DimensionalPalStorageSaveFile?.Exists == true
+                );
+            }
+
+            return names.Keys.Union(filesByPlayer.Keys, StringComparer.OrdinalIgnoreCase)
+                .Select(id =>
+                {
+                    var files = filesByPlayer.GetValueOrDefault(id);
+                    // The standard reader skips invalid saves, but a known player's file can still be on disk.
+                    var hasPlayerSaveFile = files.HasPlayerSaveFile
+                        || (Value is StandardSaveGame && Guid.TryParse(id, out var playerId)
+                            && File.Exists(Path.Join(Value.BasePath, "Players", $"{playerId:N}.sav")));
+                    return new SavePlayerDetails(
+                        names.TryGetValue(id, out var name) && !string.IsNullOrWhiteSpace(name) ? name : id,
+                        hasPlayerSaveFile,
+                        files.HasDpsFile
+                    );
+                })
+                .OrderBy(player => player.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
 
         [ObservableProperty]
         private bool isValid;
