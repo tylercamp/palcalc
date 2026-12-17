@@ -836,7 +836,7 @@ namespace PalCalc.GenDB
             var characterRowsById = characterRows.ToDictionary(p => p.InternalName, StringComparer.OrdinalIgnoreCase);
             var breedingCalc = new PalBreedingCalculator(pals, characterRowsById, uniqueBreedingCombos);
 
-            var db = PalDB.MakeEmptyUnsafe("v28");
+            var db = PalDB.MakeEmptyUnsafe("v29");
 
             var dups = pals.GroupBy(p => p.Id).Where(g => g.Count() > 1).ToList();
             db.PalsById = pals.ToDictionary(p => p.Id);
