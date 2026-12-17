@@ -133,7 +133,7 @@ namespace PalCalc.UI.Tests
             const string originalManifest = """{"version":7}""";
             File.WriteAllText(manifestPath, originalManifest);
             var settingsPath = Path.Combine(path, "settings.json");
-            const string originalSettings = """{"SolverSettings":{}}""";
+            const string originalSettings = """{"SolverSettings":{"BannedWildPalInternalNames":[]}}""";
             File.WriteAllText(settingsPath, originalSettings);
             var savePath = Directory.CreateDirectory(Path.Combine(path, "save-1"));
             var customizationsPath = Path.Combine(savePath.FullName, "custom-containers.json");
@@ -184,7 +184,7 @@ namespace PalCalc.UI.Tests
             const string originalManifest = """{"version":7}""";
             File.WriteAllText(manifestPath, originalManifest);
             var settingsPath = Path.Combine(path, "settings.json");
-            const string originalSettings = """{"SolverSettings":{}}""";
+            const string originalSettings = """{"SolverSettings":{"BannedWildPalInternalNames":[]}}""";
             File.WriteAllText(settingsPath, originalSettings);
 
             using (File.Open(settingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -487,7 +487,7 @@ namespace PalCalc.UI.Tests
             );
             File.WriteAllText(
                 Path.Combine(path, "settings.json"),
-                """{"SolverSettings":{}}"""
+                """{"SolverSettings":{"BannedWildPalInternalNames":[]}}"""
             );
             var targetsPath = Directory.CreateDirectory(Path.Combine(path, "save-1", "targets"));
             var targetPath = Path.Combine(targetsPath.FullName, "target.json");
@@ -1003,6 +1003,58 @@ namespace PalCalc.UI.Tests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void VersionNineAddsWildGoldChikipiBanOnce(bool alreadyBanned)
+    {
+        WithTemporaryDirectory(path =>
+        {
+            File.WriteAllText(StorageFormat.ManifestPath(path), """{"version":9}""");
+            var settingsPath = Path.Combine(path, "settings.json");
+            var settings = JObject.FromObject(AppSettingsJsonSerializer.ToDto(new AppSettings()));
+            var solverSettings = (JObject)settings["SolverSettings"]!;
+            var banned = new JArray("PlantSlime_Flower", "user-choice");
+            if (alreadyBanned)
+                banned.Add("ChickenPal_Gold");
+            solverSettings["BannedWildPalInternalNames"] = banned;
+            solverSettings["BannedBredPalInternalNames"] = new JArray("bred-choice");
+            settings["UnknownSetting"] = "preserved";
+            var originalSettings = settings.ToString();
+            File.WriteAllText(settingsPath, originalSettings);
+            var targets = Directory.CreateDirectory(Path.Combine(path, "save", "targets"));
+            var targetPath = Path.Combine(targets.FullName, "target.json");
+            var originalTarget = new JObject
+            {
+                ["CurrentResults"] = new JObject { ["SolverSettings"] = solverSettings.DeepClone() },
+            }.ToString();
+            File.WriteAllText(targetPath, originalTarget);
+
+            StorageMigrationRunner.EnsureCurrent(path);
+
+            var migratedText = File.ReadAllText(settingsPath);
+            var migrated = JObject.Parse(migratedText);
+            var expected = (JObject)settings.DeepClone();
+            expected["SolverSettings"]!["BannedWildPalInternalNames"] = new JArray("PlantSlime_Flower", "user-choice", "ChickenPal_Gold");
+            Assert.IsTrue(JToken.DeepEquals(expected, migrated));
+            Assert.AreEqual(originalTarget, File.ReadAllText(targetPath));
+            var snapshot = Directory.GetDirectories(path + "-backups").Single();
+            Assert.AreEqual(originalSettings, File.ReadAllText(Path.Combine(snapshot, "settings.json")));
+            Assert.AreEqual(StorageFormat.CurrentVersion,
+                JsonConvert.DeserializeObject<StorageManifest>(File.ReadAllText(StorageFormat.ManifestPath(path)))!.Version);
+
+            StorageMigrationRunner.EnsureCurrent(path);
+            Assert.AreEqual(migratedText, File.ReadAllText(settingsPath));
+
+            // a later opt-in survives startup once the migration has run
+            migrated["SolverSettings"]!["BannedWildPalInternalNames"] = new JArray("PlantSlime_Flower", "user-choice");
+            var optedIn = migrated.ToString();
+            File.WriteAllText(settingsPath, optedIn);
+            StorageMigrationRunner.EnsureCurrent(path);
+            Assert.AreEqual(optedIn, File.ReadAllText(settingsPath));
+        });
+    }
+
+    [TestMethod]
     public void VersionEightRemovesOnlyLegacyPalInstanceIds()
     {
         WithTemporaryDirectory(path =>
@@ -1055,7 +1107,7 @@ namespace PalCalc.UI.Tests
             Assert.AreEqual(unaffected, File.ReadAllText(unaffectedPath));
             CollectionAssert.AreEqual(new[] { targetPath + ".bak" }, Directory.GetFiles(path, "*.bak", SearchOption.AllDirectories));
             Assert.AreEqual("earlier backup", File.ReadAllText(targetPath + ".bak"));
-            Assert.AreEqual(9, JObject.Parse(File.ReadAllText(manifestPath))["version"]!.Value<int>());
+            Assert.AreEqual(StorageFormat.CurrentVersion, JObject.Parse(File.ReadAllText(manifestPath))["version"]!.Value<int>());
 
             // Replaying after the documents were written must leave them alone.
             File.AppendAllText(targetPath, " ");

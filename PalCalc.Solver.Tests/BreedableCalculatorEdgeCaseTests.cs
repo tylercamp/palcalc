@@ -17,7 +17,7 @@ public class BreedableCalculatorEdgeCaseTests
 
         Assert.AreEqual(pal, result.Entries.Single().Pal);
         CollectionAssert.AreEquivalent(
-            DB.Pals.Where(p => p.InternalName != BreedableCalculator.HiddenPalInternalName).ToList(),
+            DB.Pals.Where(p => !BreedableCalculator.IsHiddenPal(p)).ToList(),
             result.NotReachable.ToList()
         );
     }
@@ -165,7 +165,7 @@ public class BreedableCalculatorEdgeCaseTests
         var result = Calculate(BreedingDB, [Owned(unknown, PalGender.MALE)], true);
 
         Assert.AreEqual(unknown, result.Entries.Single().Pal);
-        Assert.AreEqual(DB.Pals.Count() - 1, result.NotReachable.Count);
+        Assert.AreEqual(DB.Pals.Count() - 2, result.NotReachable.Count);
     }
 
     [TestMethod]
@@ -221,7 +221,7 @@ public class BreedableCalculatorEdgeCaseTests
         foreach (var pal in DB.Pals)
         {
             var result = Calculate(BreedingDB, [Owned(pal, PalGender.WILDCARD)], useGenderReversers);
-            if (pal.InternalName == "PlantSlime_Flower") continue; // (finishes, but has no entry)
+            if (BreedableCalculator.IsHiddenPal(pal)) continue; // (finishes, but has no entry)
 
             Assert.AreEqual(pal, result.Entries.Single().Pal);
         }
@@ -237,11 +237,10 @@ public class BreedableCalculatorEdgeCaseTests
         for (var run = 0; run < 40; run++)
         {
             var owned = RandomPals(random, random.Next(palCount + 1));
-            var flowerGumoss = "PlantSlime_Flower".InternalToPal(DB);
             var ownedPals = owned
                 .Where(p => p.Gender != PalGender.NONE)
                 .Select(p => p.Pal)
-                .Where(p => p != flowerGumoss)
+                .Where(p => !BreedableCalculator.IsHiddenPal(p))
                 .ToHashSet();
 
             var withReversers = Calculate(BreedingDB, owned, true);
@@ -251,7 +250,7 @@ public class BreedableCalculatorEdgeCaseTests
             {
                 var tiers = result.Entries.ToDictionary(e => e.Pal, e => e.Tier);
 
-                Assert.AreEqual(palCount - 1, tiers.Count + result.NotReachable.Count);
+                Assert.AreEqual(palCount - 2, tiers.Count + result.NotReachable.Count);
                 Assert.IsFalse(result.NotReachable.Any(tiers.ContainsKey));
                 CollectionAssert.AreEquivalent(
                     ownedPals.ToList(),
@@ -261,7 +260,7 @@ public class BreedableCalculatorEdgeCaseTests
                 foreach (var entry in result.Entries.Where(e => e.Tier > 0))
                 {
                     Assert.AreEqual(entry.Pal, entry.Source.Child);
-                    // (an owned flower gumoss is a tier 0 parent with no entry of its own)
+                    // (an owned hidden variant is a tier 0 parent with no entry of its own)
                     Assert.IsTrue(entry.Source.Parents.All(p => tiers.GetValueOrDefault(p.Pal) < entry.Tier));
 
                     if (entry.Parent1Instance != null) Assert.AreEqual(entry.Source.Parent1.Pal, entry.Parent1Instance.Pal);

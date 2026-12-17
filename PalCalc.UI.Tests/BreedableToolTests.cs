@@ -22,7 +22,7 @@ public class BreedableToolTests
         Assert.AreEqual("1 Step (1)", tool.Groups[1].Title.Value);
         Assert.AreEqual($"2 Steps ({tool.Groups[2].Cards.Count})", tool.Groups[2].Title.Value);
         StringAssert.StartsWith(tool.Groups.Last().Title.Value, "Not Reachable");
-        Assert.AreEqual(DB.Pals.Count() - 1, tool.Groups.Sum(g => g.Cards.Count));
+        Assert.AreEqual(DB.Pals.Count() - 2, tool.Groups.Sum(g => g.Cards.Count));
     }
 
     // a new window would otherwise lay out the last run's cards before the next run replaces them
@@ -198,7 +198,7 @@ public class BreedableToolTests
 
         await tool.RunAsync(Settings(Owned("Penking", PalGender.MALE), Owned("Bushi", PalGender.FEMALE)), null!);
 
-        CollectionAssert.AreEqual(new[] { (true, 0), (false, DB.Pals.Count() - 1) }, changes);
+        CollectionAssert.AreEqual(new[] { (true, 0), (false, DB.Pals.Count() - 2) }, changes);
         Assert.IsTrue(tool.Groups.All(g => g.Cards.SequenceEqual(g.AllCards)));
     }
 

@@ -17,10 +17,6 @@ public sealed class ParentCombosCalculator(BreedingSolverSettings settings)
 
     private readonly ILookup<Pal, PalInstance> ownedByPal = settings.OwnedPals.ToLookup(p => p.Pal);
 
-    // the flower gumoss breeds the same children as the normal gumoss, and has the same name and icon, so its
-    // pairs would look like duplicates. they're only kept when one is owned, same as `BreedableCalculator`
-    private readonly bool showsHiddenPal = settings.OwnedPals.Any(p => p.Pal.InternalName == BreedableCalculator.HiddenPalInternalName);
-
     // species which only ever come from a pair of themselves
     private readonly HashSet<Pal> catchOnly = settings.BreedingDB.BreedingRowsByChild
         .Where(g => g.All(b => b.Parent1.Pal == g.Key && b.Parent2.Pal == g.Key))
@@ -46,7 +42,9 @@ public sealed class ParentCombosCalculator(BreedingSolverSettings settings)
         return new(
             child,
             settings.BreedingDB.BreedingRowsByChild[child]
-                .Where(b => showsHiddenPal || b.Parents.All(p => p.Pal.InternalName != BreedableCalculator.HiddenPalInternalName))
+                // flower gumoss has the same name, icon, and children as normal gumoss, so its pairs look like
+                // duplicates. we only show pairs for it or gold chikipi when that particular variant is owned
+                .Where(b => b.Parents.All(p => !BreedableCalculator.IsHiddenPal(p.Pal) || ownedByPal.Contains(p.Pal)))
                 .Select(b => ToCombo(b, entries, preferBreedSpeed))
                 .OrderByDescending(c => c.NumOwnedParents)
                 .ThenBy(c => Math.Min(c.Source.Parent1.Pal.InternalIndex, c.Source.Parent2.Pal.InternalIndex))

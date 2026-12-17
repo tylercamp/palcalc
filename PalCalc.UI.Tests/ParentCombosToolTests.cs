@@ -31,7 +31,7 @@ public class ParentCombosToolTests
         Assert.AreEqual("Ready Now (1)", tool.Groups.First().Title.Value);
         StringAssert.StartsWith(tool.Groups[1].Title.Value, "Breed or Catch One First");
         StringAssert.StartsWith(tool.Groups.Last().Title.Value, "Neither Parent Owned");
-        Assert.AreEqual(BreedingDB.Breeding.Count(b => b.Child == "Sibelyx".ToPal(DB) && b.Parents.All(p => p.Pal.InternalName != BreedableCalculator.HiddenPalInternalName)), tool.Groups.Sum(g => g.Cards.Count));
+        Assert.AreEqual(BreedingDB.Breeding.Count(b => b.Child == "Sibelyx".ToPal(DB) && b.Parents.All(p => !BreedableCalculator.IsHiddenPal(p.Pal))), tool.Groups.Sum(g => g.Cards.Count));
     }
 
     // a new window would otherwise lay out the last child's cards before they're replaced
@@ -148,12 +148,12 @@ public class ParentCombosToolTests
     }
 
     [TestMethod]
-    public void ChildOptions_LeaveOutFlowerGumoss()
+    public void ChildOptions_LeaveOutHiddenVariants()
     {
         var tool = new ParentCombosToolViewModel();
 
-        Assert.IsFalse(tool.ChildOptions.Any(p => p.ModelObject.InternalName == BreedableCalculator.HiddenPalInternalName));
-        Assert.AreEqual(DB.Pals.Count() - 1, tool.ChildOptions.Count);
+        Assert.IsFalse(tool.ChildOptions.Any(p => p.ModelObject.InternalName is "PlantSlime_Flower" or "ChickenPal_Gold"));
+        Assert.AreEqual(DB.Pals.Count() - 2, tool.ChildOptions.Count);
     }
 
     [TestMethod]
@@ -283,13 +283,15 @@ public class ParentCombosToolTests
     private static ParentComboCardViewModel Card(string parent1, string parent2, IV_Set? ivs, int numPhilanthropists = 0)
     {
         var source = BreedingDB.Breeding.First();
+        // these sorting examples use the normal species when a variant shares its name
+        var pals = DB.Pals.Where(p => !BreedableCalculator.IsHiddenPal(p));
         PalInstance WithPhilanthropist(int index) =>
             numPhilanthropists > index ? new() { Pal = source.Parent1.Pal, PassiveSkills = [Philanthropist] } : null;
 
         return new(
             new ParentCombo(source, PalGender.MALE, WithPhilanthropist(0), WithPhilanthropist(1), ParentAvailability.Owned, ParentAvailability.Owned, ivs),
-            new BreedableParentViewModel(null!, null!, parent1.ToPal(DB), null),
-            new BreedableParentViewModel(null!, null!, parent2.ToPal(DB), null)
+            new BreedableParentViewModel(null!, null!, parent1.ToPal(pals), null),
+            new BreedableParentViewModel(null!, null!, parent2.ToPal(pals), null)
         );
     }
 

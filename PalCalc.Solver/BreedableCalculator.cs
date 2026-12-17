@@ -12,9 +12,9 @@ public sealed class BreedableCalculator(BreedingSolverSettings settings)
 {
     private static readonly PalGender[] ParentGenders = [PalGender.MALE, PalGender.FEMALE];
 
-    // the flower gumoss has the same name and icon as the normal gumoss, so it would look like a
-    // duplicate. it doesn't get an entry of its own, but can still be used as a parent if owned
-    public const string HiddenPalInternalName = "PlantSlime_Flower";
+    // flower gumoss has the same name and icon as normal gumoss, so it would look like a duplicate.
+    // we hide it and gold chikipi from the results, but can still use either as a parent if owned
+    public static bool IsHiddenPal(Pal pal) => pal.InternalName is "PlantSlime_Flower" or "ChickenPal_Gold";
 
     private readonly ILookup<Pal, PalInstance> ownedByPal = settings.OwnedPals.ToLookup(p => p.Pal);
 
@@ -101,7 +101,7 @@ public sealed class BreedableCalculator(BreedingSolverSettings settings)
 
         return new(
             available
-                .Where(kvp => kvp.Key.InternalName != HiddenPalInternalName)
+                .Where(kvp => !IsHiddenPal(kvp.Key))
                 .Select(kvp => new BreedableEntry(
                     kvp.Key,
                     kvp.Value.Tier,
@@ -115,7 +115,7 @@ public sealed class BreedableCalculator(BreedingSolverSettings settings)
                 .OrderBy(e => e.Tier)
                 .ThenBy(e => e.Pal.InternalIndex),
             settings.DB.Pals
-                .Where(p => !available.ContainsKey(p) && p.InternalName != HiddenPalInternalName)
+                .Where(p => !available.ContainsKey(p) && !IsHiddenPal(p))
                 .OrderBy(p => p.InternalIndex)
         );
     }

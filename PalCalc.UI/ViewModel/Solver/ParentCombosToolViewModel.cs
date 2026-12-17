@@ -70,7 +70,7 @@ namespace PalCalc.UI.ViewModel.Solver
         public ILocalizedText Name { get; } = LocalizationCodes.LC_TOOL_COMBOS_BY_CHILD.Bind();
 
         public IReadOnlyList<PalViewModel> ChildOptions { get; } = PalViewModel.All
-            .Where(p => p.ModelObject.InternalName != BreedableCalculator.HiddenPalInternalName)
+            .Where(p => !BreedableCalculator.IsHiddenPal(p.ModelObject))
             .ToList();
 
         public IReadOnlyList<ParentComboSortOption> SortOptions { get; } = [

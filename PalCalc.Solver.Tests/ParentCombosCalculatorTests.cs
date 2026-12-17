@@ -24,7 +24,7 @@ public class ParentCombosCalculatorTests
         var result = Calculate(true, "Sibelyx");
 
         Assert.AreEqual(
-            BreedingDB.Breeding.Count(b => b.Child == "Sibelyx".ToPal(DB) && b.Parents.All(p => p.Pal != FlowerGumoss)),
+            BreedingDB.Breeding.Count(b => b.Child == "Sibelyx".ToPal(DB) && b.Parents.All(p => !BreedableCalculator.IsHiddenPal(p.Pal))),
             result.Combos.Count
         );
         Assert.IsTrue(result.Combos.All(c => c.Source.Child == "Sibelyx".ToPal(DB)));
@@ -120,18 +120,21 @@ public class ParentCombosCalculatorTests
         Assert.IsNull(combo.IVs);
     }
 
-    [TestMethod]
-    public void Calculate_HidesFlowerGumossPairsUnlessOwned()
+    [DataTestMethod]
+    [DataRow("PlantSlime_Flower", "ChickenPal_Gold")]
+    [DataRow("ChickenPal_Gold", "PlantSlime_Flower")]
+    public void Calculate_HidesVariantPairsUnlessThatVariantIsOwned(string internalName, string otherInternalName)
     {
-        var pair = BreedingDB.Breeding.First(b => b.Parent1.Pal == FlowerGumoss ^ b.Parent2.Pal == FlowerGumoss);
-        var partner = pair.Parent1.Pal == FlowerGumoss ? pair.Parent2.Pal : pair.Parent1.Pal;
+        var variant = internalName.InternalToPal(DB);
+        var pair = BreedingDB.Breeding.First(b => b.Parent1.Pal == variant ^ b.Parent2.Pal == variant);
+        var partner = pair.Parent1.Pal == variant ? pair.Parent2.Pal : pair.Parent1.Pal;
         var partnerPal = SolverTestScenario.Owned(partner.Name, PalGender.MALE);
 
-        var withoutFlower = new ParentCombosCalculator(Settings(true, partnerPal)).Calculate(pair.Child);
-        var withFlower = new ParentCombosCalculator(Settings(true, partnerPal, new PalInstance { Pal = FlowerGumoss, Gender = PalGender.FEMALE })).Calculate(pair.Child);
+        var withoutVariant = new ParentCombosCalculator(Settings(true, partnerPal, new PalInstance { Pal = otherInternalName.InternalToPal(DB), Gender = PalGender.FEMALE })).Calculate(pair.Child);
+        var withVariant = new ParentCombosCalculator(Settings(true, partnerPal, new PalInstance { Pal = variant, Gender = PalGender.FEMALE })).Calculate(pair.Child);
 
-        Assert.IsFalse(withoutFlower.Combos.Any(c => c.Source.Parents.Any(p => p.Pal == FlowerGumoss)));
-        Assert.AreEqual(2, withFlower.Combos.Single(c => c.Source == pair).NumOwnedParents);
+        Assert.IsFalse(withoutVariant.Combos.Any(c => c.Source.Parents.Any(p => p.Pal == variant)));
+        Assert.AreEqual(2, withVariant.Combos.Single(c => c.Source == pair).NumOwnedParents);
     }
 
     [TestMethod]
@@ -249,7 +252,6 @@ public class ParentCombosCalculatorTests
 
     private static readonly PalDB DB = SolverTestScenario.DB;
     private static readonly PalBreedingDB BreedingDB = PalBreedingDB.LoadEmbedded(DB);
-    private static readonly Pal FlowerGumoss = "PlantSlime_Flower".InternalToPal(DB);
     private static readonly PassiveSkill Philanthropist = "Philanthropist".ToStandardPassive(DB);
 
     private static PalInstance Male(string name) => SolverTestScenario.Owned(name, PalGender.MALE);

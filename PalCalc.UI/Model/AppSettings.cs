@@ -69,6 +69,7 @@ namespace PalCalc.UI.Model
         public List<string> BannedBredPalInternalNames { get; set; } = [];
         public List<string> BannedWildPalInternalNames { get; set; } = [
             "PlantSlime_Flower", // flower gumoss
+            "ChickenPal_Gold", // gold chikipi
         ];
 
         public List<string> BannedSurgeryPassiveInternalNames { get; set; } = new(DisposableImplantPassiveInternalNames);

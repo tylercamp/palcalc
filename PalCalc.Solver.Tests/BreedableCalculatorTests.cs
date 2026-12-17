@@ -11,7 +11,7 @@ public class BreedableCalculatorTests
         var result = Calculate(useGenderReversers: true);
 
         Assert.AreEqual(0, result.Entries.Count);
-        Assert.AreEqual(DB.Pals.Count() - 1, result.NotReachable.Count);
+        Assert.AreEqual(DB.Pals.Count() - 2, result.NotReachable.Count);
     }
 
     [TestMethod]
@@ -151,35 +151,43 @@ public class BreedableCalculatorTests
         Assert.AreEqual(0, Entry(withJetragon, "Jetragon").Tier);
     }
 
-    [TestMethod]
-    public void Calculate_FlowerGumossIsHiddenWhenNotOwned()
+    [DataTestMethod]
+    [DataRow("PlantSlime_Flower")]
+    [DataRow("ChickenPal_Gold")]
+    public void Calculate_VariantIsHiddenWhenNotOwned(string internalName)
     {
         var result = Calculate(true);
 
-        CollectionAssert.DoesNotContain(result.NotReachable.ToList(), FlowerGumoss);
+        CollectionAssert.DoesNotContain(result.NotReachable.ToList(), internalName.InternalToPal(DB));
         CollectionAssert.Contains(result.NotReachable.ToList(), "PlantSlime".InternalToPal(DB));
+        CollectionAssert.Contains(result.NotReachable.ToList(), "ChickenPal".InternalToPal(DB));
     }
 
-    [TestMethod]
-    public void Calculate_FlowerGumossIsHiddenWhenOwned()
+    [DataTestMethod]
+    [DataRow("PlantSlime_Flower")]
+    [DataRow("ChickenPal_Gold")]
+    public void Calculate_VariantIsHiddenWhenOwned(string internalName)
     {
-        var result = Calculate(true, OwnedFlowerGumoss(), Male("Penking"));
+        var pal = internalName.InternalToPal(DB);
+        var result = Calculate(true, new PalInstance { Pal = pal, Gender = PalGender.FEMALE }, Male("Penking"));
 
-        Assert.IsFalse(result.Entries.Any(e => e.Pal == FlowerGumoss));
-        CollectionAssert.DoesNotContain(result.NotReachable.ToList(), FlowerGumoss);
+        Assert.IsFalse(result.Entries.Any(e => e.Pal == pal));
+        CollectionAssert.DoesNotContain(result.NotReachable.ToList(), pal);
     }
 
-    [TestMethod]
-    public void Calculate_OwnedFlowerGumossIsStillUsedAsParent()
+    [DataTestMethod]
+    [DataRow("PlantSlime_Flower")]
+    [DataRow("ChickenPal_Gold")]
+    public void Calculate_OwnedVariantIsStillUsedAsParent(string internalName)
     {
-        var flower = OwnedFlowerGumoss();
-        var child = BreedingDB.BreedingByParent[FlowerGumoss]["Penking".ToPal(DB)].Single().Child;
+        var owned = new PalInstance { Pal = internalName.InternalToPal(DB), Gender = PalGender.FEMALE };
+        var child = BreedingDB.BreedingByParent[owned.Pal]["Penking".ToPal(DB)].Single().Child;
 
-        var result = Calculate(false, flower, Male("Penking"));
+        var result = Calculate(false, owned, Male("Penking"));
 
         var entry = Entry(result, child.Name);
         Assert.AreEqual(1, entry.Tier);
-        CollectionAssert.Contains(new[] { entry.Parent1Instance, entry.Parent2Instance }, flower);
+        CollectionAssert.Contains(new[] { entry.Parent1Instance, entry.Parent2Instance }, owned);
     }
 
     [TestMethod]
@@ -386,7 +394,7 @@ public class BreedableCalculatorTests
         var result = Calculate(useGenderReversers, Male("Penking"), Female("Bushi"), Female("Lamball"));
 
         CollectionAssert.AreEquivalent(
-            DB.Pals.Where(p => p != FlowerGumoss).ToList(),
+            DB.Pals.Where(p => !BreedableCalculator.IsHiddenPal(p)).ToList(),
             result.Entries.Select(e => e.Pal).Concat(result.NotReachable).ToList()
         );
     }
@@ -419,13 +427,9 @@ public class BreedableCalculatorTests
 
     private static readonly PalDB DB = SolverTestScenario.DB;
     private static readonly PalBreedingDB BreedingDB = PalBreedingDB.LoadEmbedded(DB);
-    private static readonly Pal FlowerGumoss = "PlantSlime_Flower".InternalToPal(DB);
 
     private static PalInstance Male(string name) => SolverTestScenario.Owned(name, PalGender.MALE);
     private static PalInstance Female(string name) => SolverTestScenario.Owned(name, PalGender.FEMALE);
-
-    // (shares its name with the normal gumoss, so it can't be looked up by name)
-    private static PalInstance OwnedFlowerGumoss() => new() { Pal = FlowerGumoss, Gender = PalGender.FEMALE };
 
     private static PalInstance WithIVs(string name, PalGender gender, int hp, int attack, int defense) =>
         SolverTestScenario.Owned(name, gender, ivHp: hp, ivAttack: attack, ivDefense: defense);
