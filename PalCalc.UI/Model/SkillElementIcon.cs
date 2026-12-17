@@ -21,14 +21,18 @@ namespace PalCalc.UI.Model
                 {
                     var result = new Dictionary<string, ImageSource>();
 
-                    foreach (var elem in PalDB.LoadEmbedded().Elements)
+                    var elementNames = PalDB.LoadEmbedded().Elements.Select(el => el.InternalName).ToList();
+                    // Palworld has a "None" element icon, but this isn't listed in the Palworld data files as an actual element
+                    elementNames.Add("None");
+
+                    foreach (var elem in elementNames)
                     {
                         var source = new BitmapImage();
                         source.BeginInit();
-                        source.StreamSource = ResourceLookup.Get($"SkillElements/{elem.InternalName}.png");
+                        source.StreamSource = ResourceLookup.Get($"SkillElements/{elem}.png");
                         source.EndInit();
 
-                        result.Add(elem.InternalName, source);
+                        result.Add(elem, source);
                     }
 
                     images = result;
@@ -39,6 +43,6 @@ namespace PalCalc.UI.Model
         }
 
         private static ImageSource defaultImage;
-        public static ImageSource DefaultImage => defaultImage ??= Images["Normal"];
+        public static ImageSource DefaultImage => defaultImage ??= Images["None"];
     }
 }
