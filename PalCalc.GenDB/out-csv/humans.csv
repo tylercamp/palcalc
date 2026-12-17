@@ -256,12 +256,12 @@ Moonflower Jonin,NinjaElite_NoEquip
 Moonflower Genin,Ninja_Bowgun
 Moonflower Jonin,NinjaElite_Bowgun
 Zoe,GrassBoss
-,ForestBoss
-,DesertBoss
-,ElectricBoss
-,SnowBoss
-,SakurajimaBoss
-,VikingBoss
+Lily,ForestBoss
+Marcus,DesertBoss
+Axel,ElectricBoss
+Victor,SnowBoss
+Saya,SakurajimaBoss
+Bjorn,VikingBoss
 ,ArenaShop
 Newbie Pal Tamer,Arena_Male_Soldier02
 Up-and-Coming Pal Tamer,Arena_Female_Soldier02
@@ -371,7 +371,7 @@ PIDF Veteran,Police_Invader_GrenadeLauncher
 PIDF Cleaner,Police_Invader_FlameThrower
 PIDF Rocketeer,Police_Invader_RocketLauncher
 PIDF Interceptor,Police_Invader_MissileLauncher
-Attack Chopper,SecurityDrone_Field
+PIDF Drone,SecurityDrone_Field
 Islander,Male_WorldTreePeople01
 Islander,Female_WorldTreePeople01
 ,Arena_Legend_1
@@ -432,3 +432,10 @@ PIDF Rifleman,Police_Rifle_Crime_Lv5
 Islander,SorajimaTowerGuide
 Newbie Pal Tamer,WildlifeSanctuary_guide
 Wandering Merchant,NPC_Dungeon_Shop
+Auri,SorajimaBoss
+Lily,ForestBoss_Quest_Ally
+Black Marketeer,Male_DarkTrader01_Quest
+Free Pal Alliance Judicator,Believer_Fat_Cane_Quest
+Bjorn,VikingBoss_Quest_Ally
+PIDF Rifleman,Police_Invader_Rifle_Quest_DesertBoss
+Stylish Pal Tamer,SkinChangeGuide

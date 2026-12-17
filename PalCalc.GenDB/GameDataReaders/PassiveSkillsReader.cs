@@ -30,6 +30,12 @@ namespace PalCalc.GenDB.GameDataReaders
         [FStructProperty]
         public string OverrideDescMsgID { get; set; }
 
+        // Passives with a non-"None" value for GroupPassiveId may have their values
+        // referenced in the descriptions of other passives (though I'm not sure what
+        // the "GroupPassiveId" value itself is meant to be used for...)
+        [FStructProperty]
+        public string GroupPassiveId { get; set; }
+
         #region Passive Skill Effects
         [FStructProperty]
         public string TargetType1 { get; set; }
@@ -58,6 +64,17 @@ namespace PalCalc.GenDB.GameDataReaders
         public string EffectType4 { get; set; }
         [FStructProperty]
         public float EffectValue4 { get; set; }
+
+        public IEnumerable<KeyValuePair<string, string>> EffectValueFormatParams
+        {
+            get
+            {
+                yield return new("EffectValue1", EffectValue1.ToString());
+                yield return new("EffectValue2", EffectValue2.ToString());
+                yield return new("EffectValue3", EffectValue3.ToString());
+                yield return new("EffectValue4", EffectValue4.ToString());
+            }
+        }
         #endregion
 
         // (assigned manually)

@@ -15,6 +15,8 @@ Hard Skin,Deffence_up1,1,True
 Burly Body,Deffence_up2,3,True
 Heavyweight,Deffence_up2_2,2,True
 Diamond Body,Deffence_up3,4,True
+Above the Law,DesertBoss,4,True
+Flameheart,ElectricBoss,4,True
 Hydromaniac,ElementBoost_Aqua_1_PAL,1,True
 Lord of the Sea,ElementBoost_Aqua_2_PAL,3,True
 Veil of Darkness,ElementBoost_Dark_1_PAL,1,True
@@ -43,16 +45,18 @@ Botanical Barrier,ElementResist_Leaf_1_PAL,1,True
 Abnormal,ElementResist_Normal_1_PAL,1,True
 Insulated Body,ElementResist_Thunder_1_PAL,1,True
 Eternal Flame,EternalFlame,4,True
+Defender's Verdict,ForestBoss,4,True
+Gimme That!,GrassBoss,4,True
 Invader,Invader,4,True
 Legend,Legend,4,True
 Whopper,MiniNushi,3,True
 Nimble,MoveSpeed_up_1,1,True
 Runner,MoveSpeed_up_2,3,True
 Swift,MoveSpeed_up_3,4,True
-Babysitter,MutationPal_Babysitter,4,True
-Heavily Armored,MutationPal_ExplosionResist,4,True
-Immortality,MutationPal_Immortal,4,True
-Idiosyncratic,MutationPal_Mutant,4,True
+Babysitter,MutationPal_Babysitter,6,True
+Heavily Armored,MutationPal_ExplosionResist,6,True
+Immortality,MutationPal_Immortal,6,True
+Idiosyncratic,MutationPal_Mutant,6,True
 Night Owl,NightOwl,-1,True
 Insomnia,Nocturnal,1,True
 Mercy Hit,NonKilling,-1,True
@@ -83,13 +87,17 @@ Wellness Watcher,PlayerSP_DecreaseRate_Passive,3,True
 Lucky,Rare,4,True
 Reload Master,ReloadSpeedUp_Passive,3,True
 Lightfooted,RideJumpCount_Increase1,4,True
-Sky Strider,RideJumpCount_Increase2,4,True
+Sky Strider,RideJumpCount_Increase2,6,True
+Moonflower Blade,SakurajimaBoss,4,True
 Shabby,SalePrice_Down_1,-1,True
 Noble,SalePrice_Up_1,3,True
 Fine Furs,SalePrice_Up_2,1,True
 Savior,Salvation,4,True
 Service-Minded,SelfDeathAddItemDrop_up_2,3,True
 Lavish Hospitality,SelfDeathAddItemDrop_up_3,4,True
+DNA Modification,SnowBoss,4,True
+Conviction,SnowTigerBeastman_otomo,4,True
+Still Waters,SorajimaBoss,4,True
 Sickly,Stamina_Down_1,-1,True
 Infinite Stamina,Stamina_Up_1,3,True
 Fit as a Fiddle,Stamina_Up_2,1,True
@@ -104,6 +112,7 @@ Logging Foreman,TrainerLogging_up1,3,True
 Mine Foreman,TrainerMining_up1,3,True
 Motivational Leader,TrainerWorkSpeed_UP_1,3,True
 Vampiric,Vampire,4,True
+Tenacity,VikingBoss,4,True
 Siren of the Void,Witch,4,True
 Farmhand,WorkSuitabilityAddRank_MonsterFarm_1,3,True
 Ranch Master,WorkSuitabilityAddRank_MonsterFarm_2,4,True
@@ -114,6 +123,7 @@ Sanctified Meat Shield,WorldTree_DEF,5,True
 World Tree's Bounty,WorldTree_FullStomach,5,True
 Dimensional Leap,WorldTree_MoveSpeed,5,True
 Hermit Sage,WorldTree_Sanity,5,True
+Homeostasis,WorldTreeDragon,5,True
 en Text,AccuracyDecrease,1,False
 en Text,AccuracyIncrease,1,False
 en Text,AccuracySuperDecrease,1,False
@@ -783,6 +793,7 @@ DefenseUp_Water_PartnerSkill_4,DefenseUp_Water_PartnerSkill_4,1,False
 DefenseUp_Water_PartnerSkill_5,DefenseUp_Water_PartnerSkill_5,1,False
 Explosion Immunity,Defuser_ExplosiveSpore_EquipSkill,1,False
 Defuser_ExplosiveSpore_PartnerSkill,Defuser_ExplosiveSpore_PartnerSkill,1,False
+DesertBoss_CrimeDisable,DesertBoss_CrimeDisable,4,False
 DomeArmorDragon_PartnerSkill_1,DomeArmorDragon_PartnerSkill_1,1,False
 DomeArmorDragon_PartnerSkill_2,DomeArmorDragon_PartnerSkill_2,1,False
 DomeArmorDragon_PartnerSkill_3,DomeArmorDragon_PartnerSkill_3,1,False
@@ -820,6 +831,7 @@ ElecSnail_Ground_PartnerSkill_2,ElecSnail_Ground_PartnerSkill_2,1,False
 ElecSnail_Ground_PartnerSkill_3,ElecSnail_Ground_PartnerSkill_3,1,False
 ElecSnail_Ground_PartnerSkill_4,ElecSnail_Ground_PartnerSkill_4,1,False
 ElecSnail_Ground_PartnerSkill_5,ElecSnail_Ground_PartnerSkill_5,1,False
+ElectricBoss_BurnRegen,ElectricBoss_BurnRegen,4,False
 ElementAddDrop_Aqua_1_PAL,ElementAddDrop_Aqua_1_PAL,1,False
 ElementAddDrop_Aqua_2_PAL,ElementAddDrop_Aqua_2_PAL,1,False
 ElementAddDrop_Aqua_3_PAL,ElementAddDrop_Aqua_3_PAL,1,False
@@ -1217,6 +1229,19 @@ GrassMinotaur_PartnerSkill_3,GrassMinotaur_PartnerSkill_3,1,False
 GrassMinotaur_PartnerSkill_4,GrassMinotaur_PartnerSkill_4,1,False
 GrassMinotaur_PartnerSkill_5,GrassMinotaur_PartnerSkill_5,1,False
 GrassRabbitMan_PartnerSkill,GrassRabbitMan_PartnerSkill,0,False
+Modified Organism,GYM_BlackGriffon_otomo,4,False
+GYM_BlackGriffon_otomo_BreedSpeed,GYM_BlackGriffon_otomo_BreedSpeed,4,False
+GYM_BlackGriffon_otomo_SurgeryCost,GYM_BlackGriffon_otomo_SurgeryCost,4,False
+Flawless,GYM_BlueSkyDragon_otomo,4,False
+Get 'Em!,GYM_ElecPanda_Otomo,4,False
+GYM_ElecPanda_Otomo_DropMoney,GYM_ElecPanda_Otomo_DropMoney,4,False
+Lord of the Sands,GYM_Horus_otomo,4,False
+GYM_Horus_otomo_CrimeDisable,GYM_Horus_otomo_CrimeDisable,4,False
+Loving Encouragement,GYM_LilyQueen_otomo,4,False
+GYM_LilyQueen_otomo_Buff,GYM_LilyQueen_otomo_Buff,4,False
+GYM_LilyQueen_otomo_DamageRate,GYM_LilyQueen_otomo_DamageRate,4,False
+Lunatic Bloom,GYM_MoonQueen_otomo,4,False
+GYM_MoonQueen_otomo_Melee,GYM_MoonQueen_otomo_Melee,4,False
 PIDF Commander,GYM_NAME_Desert,3,False
 Free Pal Alliance Founder,GYM_NAME_Forest,3,False
 Rayne Syndicate Boss,GYM_NAME_Meadow,3,False
@@ -1224,6 +1249,8 @@ Leader of the Moonflowers,GYM_NAME_Sakurajima,3,False
 PAL Genetic Research Unit Commander,GYM_NAME_Snow,3,False
 Jarl of Feybreak,GYM_NAME_Viking,3,False
 Brothers of the Eternal Pyre Soul Leader,GYM_NAME_Volcano,3,False
+Prime Beat,GYM_ThunderDragonMan_otomo,4,False
+GYM_ThunderDragonMan_otomo_BurnResist,GYM_ThunderDragonMan_otomo_BurnResist,4,False
 Homing_PartnerSkill_Mutant,Homing_PartnerSkill_Mutant,1,False
 HoodGhost_PartnerSkill_1,HoodGhost_PartnerSkill_1,1,False
 HoodGhost_PartnerSkill_2,HoodGhost_PartnerSkill_2,1,False
@@ -1603,6 +1630,7 @@ RockBeast_PartnerSkill_2,RockBeast_PartnerSkill_2,1,False
 RockBeast_PartnerSkill_3,RockBeast_PartnerSkill_3,1,False
 RockBeast_PartnerSkill_4,RockBeast_PartnerSkill_4,1,False
 RockBeast_PartnerSkill_5,RockBeast_PartnerSkill_5,1,False
+SakurajimaBoss_Melee,SakurajimaBoss_Melee,4,False
 SelfAttackUp_Ride_1,SelfAttackUp_Ride_1,0,False
 SelfAttackUp_Ride_2,SelfAttackUp_Ride_2,0,False
 SelfAttackUp_Ride_3,SelfAttackUp_Ride_3,0,False
@@ -1660,11 +1688,13 @@ SnakeGirl_PartnerSkill_2,SnakeGirl_PartnerSkill_2,1,False
 SnakeGirl_PartnerSkill_3,SnakeGirl_PartnerSkill_3,1,False
 SnakeGirl_PartnerSkill_4,SnakeGirl_PartnerSkill_4,1,False
 SnakeGirl_PartnerSkill_5,SnakeGirl_PartnerSkill_5,1,False
+SnowBoss_Sanity,SnowBoss_Sanity,4,False
 SnowPeafowl_PartnerSkill_1,SnowPeafowl_PartnerSkill_1,1,False
 SnowPeafowl_PartnerSkill_2,SnowPeafowl_PartnerSkill_2,1,False
 SnowPeafowl_PartnerSkill_3,SnowPeafowl_PartnerSkill_3,1,False
 SnowPeafowl_PartnerSkill_4,SnowPeafowl_PartnerSkill_4,1,False
 SnowPeafowl_PartnerSkill_5,SnowPeafowl_PartnerSkill_5,1,False
+SnowTigerBeastman_otomo_PartnerBuff,SnowTigerBeastman_otomo_PartnerBuff,4,False
 Sphere Curve +1,SphereModule_Curve,1,False
 Sphere Slider,SphereModule_Curve2,1,False
 Sphere Weight +1,SphereModule_Heavy,1,False
@@ -1672,6 +1702,11 @@ Sphere Homing,SphereModule_Homing,1,False
 SphereModule_Homing_PartnerSkill_1,SphereModule_Homing_PartnerSkill_1,1,False
 Sphere Range +1,SphereModule_Sniper,1,False
 Sphere Range +2,SphereModule_Sniper2,1,False
+Status_ACC_up1_WorldTreeDragon,Status_ACC_up1_WorldTreeDragon,1,False
+Status_ACC_up2_WorldTreeDragon,Status_ACC_up2_WorldTreeDragon,1,False
+Status_ACC_up3_WorldTreeDragon,Status_ACC_up3_WorldTreeDragon,2,False
+Status_ACC_up4_WorldTreeDragon,Status_ACC_up4_WorldTreeDragon,2,False
+Status_ACC_up5_WorldTreeDragon,Status_ACC_up5_WorldTreeDragon,3,False
 en Text,StealExpert_1,1,False
 en Text,StealExpert_2,2,False
 en Text,StealExpert_3,3,False
@@ -1750,6 +1785,7 @@ ThunderFluffyBird_PartnerSkill_2,ThunderFluffyBird_PartnerSkill_2,1,False
 ThunderFluffyBird_PartnerSkill_3,ThunderFluffyBird_PartnerSkill_3,1,False
 ThunderFluffyBird_PartnerSkill_4,ThunderFluffyBird_PartnerSkill_4,1,False
 ThunderFluffyBird_PartnerSkill_5,ThunderFluffyBird_PartnerSkill_5,1,False
+TowerBoss_Buff_Bjorn_SurviveFatal,TowerBoss_Buff_Bjorn_SurviveFatal,4,False
 TrainerATK_UP_PartnerSkill_1,TrainerATK_UP_PartnerSkill_1,1,False
 TrainerATK_UP_PartnerSkill_2,TrainerATK_UP_PartnerSkill_2,1,False
 TrainerATK_UP_PartnerSkill_3,TrainerATK_UP_PartnerSkill_3,1,False
@@ -1804,6 +1840,7 @@ VenusFlytrap_PartnerSkill_2,VenusFlytrap_PartnerSkill_2,1,False
 VenusFlytrap_PartnerSkill_3,VenusFlytrap_PartnerSkill_3,1,False
 VenusFlytrap_PartnerSkill_4,VenusFlytrap_PartnerSkill_4,1,False
 VenusFlytrap_PartnerSkill_5,VenusFlytrap_PartnerSkill_5,1,False
+VikingBoss_Survive,VikingBoss_Survive,4,False
 VolcanoDragon_PartnerSkill_1,VolcanoDragon_PartnerSkill_1,1,False
 VolcanoDragon_PartnerSkill_2,VolcanoDragon_PartnerSkill_2,1,False
 VolcanoDragon_PartnerSkill_3,VolcanoDragon_PartnerSkill_3,1,False

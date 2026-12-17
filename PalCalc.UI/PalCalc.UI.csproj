@@ -42,6 +42,7 @@
     <None Remove="Resources\Pals\Anubis.png" />
     <None Remove="Resources\Pals\Arsox.png" />
     <None Remove="Resources\Pals\Astegon.png" />
+    <None Remove="Resources\Pals\Astralym.png" />
     <None Remove="Resources\Pals\Azurmane.png" />
     <None Remove="Resources\Pals\Azurobe Cryst.png" />
     <None Remove="Resources\Pals\Azurobe.png" />
@@ -346,6 +347,7 @@
     <None Remove="Resources\SkillElements\Fire.png" />
     <None Remove="Resources\SkillElements\Ice.png" />
     <None Remove="Resources\SkillElements\Leaf.png" />
+    <None Remove="Resources\SkillElements\None.png" />
     <None Remove="Resources\SkillElements\Normal.png" />
     <None Remove="Resources\SkillElements\Water.png" />
     <None Remove="Resources\Steam_icon_logo.svg" />
@@ -413,6 +415,7 @@
     <Resource Include="Resources\Pals\Anubis.png" />
     <Resource Include="Resources\Pals\Arsox.png" />
     <Resource Include="Resources\Pals\Astegon.png" />
+    <Resource Include="Resources\Pals\Astralym.png" />
     <Resource Include="Resources\Pals\Azurmane.png" />
     <Resource Include="Resources\Pals\Azurobe Cryst.png" />
     <Resource Include="Resources\Pals\Azurobe.png" />
@@ -716,6 +719,7 @@
     <Resource Include="Resources\SkillElements\Fire.png" />
     <Resource Include="Resources\SkillElements\Ice.png" />
     <Resource Include="Resources\SkillElements\Leaf.png" />
+    <Resource Include="Resources\SkillElements\None.png" />
     <Resource Include="Resources\SkillElements\Normal.png" />
     <Resource Include="Resources\SkillElements\Water.png" />
     <Resource Include="Resources\Steam_icon_logo.svg" />

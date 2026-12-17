@@ -165,6 +165,7 @@ Lightning Smash,Unique_FlowerDinosaur_Electric_ThunderWhip,Electric,300,16,False
 Botanical Smash,Unique_FlowerDinosaur_Whip,Grass,80,4,False,False
 Toxic Dance,Unique_FlowerPrince_PoisonGasDance,Dark,800,30,False,False
 Poison Promenade,Unique_FlowerPrince_PoisonGasTackle,Dark,700,30,False,False
+Defender's Spear,Unique_ForestBoss_Otomo_MeleeCombo,Grass,100,5,False,False
 Fierce Fang,Unique_Garm_Bite,Neutral,50,2,False,False
 Double Fang,Unique_Garm_BiteV2,Neutral,40,2,False,False
 Scorching Lantern Sweep,Unique_GhostAnglerfish_Fire_SweepBait_Fire,Fire,450,20,False,False
@@ -252,6 +253,7 @@ Ice Burst,Unique_RockBeast_Ice_IceHorn,Ice,600,30,False,False
 Horn Burst,Unique_RockBeast_RockHorn,Ground,600,30,False,False
 Iaigiri,Unique_Ronin_Iai,Fire,160,8,False,False
 Spear Thrust,Unique_SaintCentaur_OneSpearRushes,Neutral,700,30,False,False
+Moonflower Dance,Unique_SakurajimaBoss_Otomo_MeleeCombo,Dark,100,5,False,False
 Muscle Slam,Unique_SakuraSaurus_SideTackle,Grass,120,8,False,False
 Splash Tackle,Unique_SakuraSaurus_Water_SplashTackle,Water,250,12,False,False
 Fierce Fang (Ground),Unique_SamuraiDog_Bite,Ground,50,2,False,False
@@ -267,6 +269,7 @@ Poison Scatter,Unique_SnakeGirl_SnakeShot,Dark,600,30,False,False
 Glacial Impact,Unique_SnowTigerBeastman_SnowImpact,Ice,650,30,False,False
 Frost Talon,Unique_SnowTigerBeastman_TrampleSlash,Ice,300,16,False,False
 Needle Spear,Unique_SoldierBee_NeedleLance,Grass,120,8,False,False
+Azure Dracofist,Unique_SorajimaBoss_Otomo_MeleeCombo,Water,100,5,False,False
 Trigger Happy,Unique_StuffedShark_HiddenWeapon,Water,300,16,False,False
 Sumo Stomp,Unique_SumoDog_SumoStomp,Ground,550,24,False,False
 Hydro Spin,Unique_TentacleTurtle_HydroSpin,Water,160,8,False,False
@@ -283,6 +286,7 @@ Kerauno,Unique_ThunderDragonMan_ThunderSwordAttack,Electric,250,12,False,False
 Dash Kick,Unique_TropicalOstrich_DashKick,Grass,300,16,False,False
 Magma Serpent,Unique_Umihebi_Fire_FireWindingTackle,Fire,400,20,False,False
 Slither Slam,Unique_Umihebi_WindingTackle,Water,400,20,False,False
+Ice-Shattering Hammer,Unique_VikingBoss_Otomo_MeleeCombo,Ice,100,5,False,False
 Frost Burst,Unique_VolcanicMonster_Ice_IceAttack,Ice,400,20,False,False
 Volcanic Burst,Unique_VolcanicMonster_MagmaAttack,Fire,300,16,False,False
 Ice Laser,Unique_VolcanoDragon_Ice_IceLaser,Ice,700,30,False,False
@@ -299,6 +303,9 @@ Stone Claw,Unique_WhiteTiger_Ground_IronScratch,Ground,300,16,False,False
 Blizzard Claw,Unique_WhiteTiger_IceScratch,Ice,300,16,False,False
 Flame Cutter,Unique_WingGolem_Fire_FlameCutter,Fire,700,30,False,False
 Ground Cutter,Unique_WingGolem_RoundCutter,Ground,450,20,False,False
+Hyper Blazar,Unique_WorldTreeDragon_PaldiumCannon,None,700,20,False,False
+Cascade Shower,Unique_WorldTreeDragon_PaldiumRain,None,500,5,False,False
+Earthgrazer,Unique_WorldTreeDragon_PaldiumShot,None,400,5,False,False
 Lock-On Lunge,Unique_Yakushima_EyeTossin,Dark,300,15,False,False
 Servant Call,Unique_Yakushima_SummonServant,Dark,300,10,False,False
 Ocular Rush,Unique_YakushimaBoss001_Small_DemonEyeCharge,Dark,60,1,False,False

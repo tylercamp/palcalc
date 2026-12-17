@@ -187,7 +187,7 @@ namespace PalCalc.Model
             var breedingMechanics = asToken["BreedingMechanics"].ToObject<BreedingMechanics>();
 
             foreach (var attack in attacks)
-                attack.Element = elements.Single(e => e.InternalName == attack.ElementInternalName);
+                attack.Element = elements.SingleOrDefault(e => e.InternalName == attack.ElementInternalName);
 
             return new PalDB()
             {

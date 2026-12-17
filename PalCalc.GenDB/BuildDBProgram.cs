@@ -111,8 +111,8 @@ namespace PalCalc.GenDB
                         rawPal.PalDexNumSuffix.Length > 0 &&
                         rawPal.PalDexNumSuffix != "None";
 
-                    // (this used to have a Suffix, but that was removed for some reason)
-                    if (rawPal.InternalName == "PlantSlime_Flower")
+                    // (PlantSlime_Flower used to have a Suffix, but that was removed for some reason; reuse this pattern for Gold Chikipi for simplicity)
+                    if (rawPal.InternalName is "PlantSlime_Flower" or "ChickenPal_Gold")
                         isVariant = true;
 
                     return new Pal()
@@ -192,18 +192,13 @@ namespace PalCalc.GenDB
         private static string FormatPassiveDescriptionText(
             UPassiveSkill rawPassive,
             string description,
-            Dictionary<string, string> commonTexts
+            Dictionary<string, string> commonTexts,
+            Dictionary<string, string> groupFormatArgs
         )
         {
             if (description == null) return null;
 
-            var formatArgs = new Dictionary<string, string>()
-            {
-                { "EffectValue1", rawPassive.EffectValue1.ToString() },
-                { "EffectValue2", rawPassive.EffectValue2.ToString() },
-                { "EffectValue3", rawPassive.EffectValue3.ToString() },
-                { "EffectValue4", rawPassive.EffectValue4.ToString() }
-            };
+            var formatArgs = rawPassive.EffectValueFormatParams.Concat(groupFormatArgs).ToDictionary();
 
             foreach (var kvp in formatArgs)
                 description = description.Replace($"{{{kvp.Key}}}", kvp.Value);
@@ -296,6 +291,11 @@ namespace PalCalc.GenDB
             Dictionary<string, Dictionary<string, string>> skillDescriptions
         )
         {
+            var groupFormatArgs = rawPassiveSkills
+                .Where(p => p.GroupPassiveId != null && p.GroupPassiveId != "None")
+                .SelectMany(p => p.EffectValueFormatParams.Select(kvp => new KeyValuePair<string, string>($"Group_{p.InternalName}_{kvp.Key}", kvp.Value)))
+                .ToDictionary();
+
             return rawPassiveSkills.Select(rawPassive =>
             {
                 // (note: passive skills without translations are typically bound to partner skills)
@@ -309,7 +309,7 @@ namespace PalCalc.GenDB
                     : rawPassive.OverrideDescMsgID != null && rawPassive.OverrideDescMsgID != "None"
                         ? skillDescriptions.ToDictionary(
                             kvp => kvp.Key,
-                            kvp => FormatPassiveDescriptionText(rawPassive, kvp.Value.GetValueOrDefault(rawPassive.OverrideDescMsgID), commonTexts[kvp.Key])
+                            kvp => FormatPassiveDescriptionText(rawPassive, kvp.Value.GetValueOrDefault(rawPassive.OverrideDescMsgID), commonTexts[kvp.Key], groupFormatArgs)
                         )
                         : commonTexts.ToDictionary(
                             kvp => kvp.Key,
@@ -399,8 +399,9 @@ namespace PalCalc.GenDB
                     return null;
                 }
 
+                // Note: Attacks with element type "None" get a null value here, and do not have any localization data
                 var englishName = localizedNames["en"];
-                var element = elements.Single(e => e.InternalName == rawAttack.Element.Replace("EPalElementType::", ""));
+                var element = elements.SingleOrDefault(e => e.InternalName == rawAttack.Element.Replace("EPalElementType::", ""));
 
                 return new ActiveSkill(englishName, attackId, element)
                 {
@@ -601,6 +602,8 @@ namespace PalCalc.GenDB
                 { "T_prt_pal_skill_base_element_06.uasset", "Dragon.png" },
                 { "T_prt_pal_skill_base_element_07.uasset", "Earth.png" },
                 { "T_prt_pal_skill_base_element_08.uasset", "Ice.png" },
+
+                { "T_prt_pal_skill_base_element_None.uasset", "None.png" },
             };
 
             foreach (var icon in skillElementIcons)

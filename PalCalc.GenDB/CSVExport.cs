@@ -90,7 +90,7 @@ namespace PalCalc.GenDB
                     attackWriter.Write([
                         ("Name", attack.LocalizedNames?.GetValueOrDefault(ExportLocale) ?? attack.Name),
                         ("CodeName", attack.InternalName),
-                        ("Element", attack.Element.Name),
+                        ("Element", attack.Element?.Name ?? "None"),
                         ("Power", attack.Power),
                         ("CooldownSeconds", attack.CooldownSeconds),
                         ("CanInherit", attack.CanInherit),
