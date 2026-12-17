@@ -751,7 +751,7 @@ namespace PalCalc.GenDB
                         logger.Warning("Unknown pal {PalName}, skipping icon", internalName);
                         continue;
                     }
-                    palName = pal.Name;
+                    palName = pal.InternalName;
                 }
 
                 var img = icon.Value;

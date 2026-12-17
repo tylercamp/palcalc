@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
@@ -61,28 +62,30 @@ namespace PalCalc.UI.Model
         private static ImageBrush defaultIconBrush;
         public static ImageBrush DefaultIconBrush => defaultIconBrush ??= new ImageBrush(DefaultIcon) { Stretch = Stretch.Fill };
 
+        private static object loadingLock = new();
         private static Dictionary<Pal, ImageSource> images;
         public static Dictionary<Pal, ImageSource> Images
         {
             get
             {
-                if (images == null)
+                lock (loadingLock)
                 {
-                    var overrides = GetIconOverrides();
-
-                    images = new Dictionary<Pal, ImageSource>();
-                    foreach (var pal in PalDB.LoadEmbedded().Pals)
+                    if (images == null)
                     {
-                        var iconName = overrides.ContainsKey(pal.Name)
-                            ? overrides[pal.Name]
-                            : $"{pal.Name}.png";
+                        var overrides = GetIconOverrides();
 
-                        var source = new BitmapImage();
-                        source.BeginInit();
-                        source.StreamSource = IconStream(iconName);
-                        source.EndInit();
+                        images = new Dictionary<Pal, ImageSource>();
+                        foreach (var pal in PalDB.LoadEmbedded().Pals)
+                        {
+                            var iconName = $"{pal.InternalName}.png";
 
-                        images.Add(pal, source);
+                            var source = new BitmapImage();
+                            source.BeginInit();
+                            source.StreamSource = IconStream(iconName);
+                            source.EndInit();
+
+                            images.Add(pal, source);
+                        }
                     }
                 }
 
