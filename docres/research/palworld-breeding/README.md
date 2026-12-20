@@ -6,66 +6,50 @@ of the rules, start with [Palworld Breeding Mechanics](../../../PALWORLD-BREEDIN
 
 We use [Reverse Engineer Anything (REA)](https://github.com/morluto/rea) to recover
 the game's logic. [GenDB](../../../PalCalc.GenDB/README.md) supplies game-data
-values such as species ranks, recipes, and skill weights. Both are needed for a
-sufficient view of in-game behavior.
+values such as species ranks, recipes, and skill weights. Together they explain how the
+game applies its rules to the current data.
 
 ## Current verification status
 
-**Last fully verified game version: 1.0.5.102999, 2026-10-29.**
+**Last fully verified game version — [1.1.0.106683](assessments/1.1.0.106683/assessment.md), December 19, 2026.**
 
-**Latest assessment: eight Verified. Investigation state: Finished.** This
-establishes the first verified baseline for the shipped Windows Steam configuration.
+The latest review is complete. We verified all eight required mechanics in
+the unmodified Windows Steam release, including which traits reach the saved Pal
+after successful hatching or capture. The [assessment](assessments/1.1.0.106683/assessment.md)
+lists the inputs and modes checked. Probabilities are calculated from the
+game's rules under the stated assumptions. We didn't measure live frequencies.
 
-The [assessment](assessments/1.0.5.102999/assessment.md) gives current rules,
-conditions and the PalCalc model comparison; [evidence](assessments/1.0.5.102999/evidence.md)
-contains the scoped game model, current inputs and decisive observations.
-The assessment records
-current findings and limits; the [changelog](CHANGELOG.md) tracks checked
-versions, observed game changes and assessment scope.
+A standard update review covers all eight questions in this table. A targeted review can
+update individual rows without verifying an entire version. See the
+[coverage definitions](ASSESSMENT-WORKFLOW.md#investigation-state-and-verification-coverage)
+and [changes since the previous version](CHANGELOG.md).
 
-The table below is the main coverage record, linking each mechanic to its
-conclusions and supporting evidence. A targeted review can update individual
-rows without establishing full version verification.
-
-| Required mechanic | Questions to answer for declared inputs and modes | Last checked game version / date | Status | Conclusions / evidence |
+| Required mechanic | Question for the inputs and modes checked | Last checked game version / date | Status | Conclusions / evidence |
 | --- | --- | --- | --- | --- |
-| Child species | Which child ID results from the given parents, recipe/rank inputs and mode, including item effects and later replacements? | 1.0.5.102999 / 2026-10-27 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#child-species) / [Evidence](assessments/1.0.5.102999/evidence.md#child-species) |
-| Child gender | How is the selected child's saved gender assigned, including ratios, fixed genders and overrides? | 1.0.5.102999 / 2026-10-22 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#child-gender) / [Evidence](assessments/1.0.5.102999/evidence.md#child-gender) |
-| Child passives | Which passives can reach the child and with what selection/count rules, including items, mutation, failures and later changes? | 1.0.5.102999 / 2026-10-27 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#child-passives) / [Evidence](assessments/1.0.5.102999/evidence.md#child-passives) |
-| Child attacks | Which parental and natural attacks are available to the child, and how do item/mutation effects and equipment limits affect them? | 1.0.5.102999 / 2026-10-22 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#child-attacks) / [Evidence](assessments/1.0.5.102999/evidence.md#child-attacks) |
-| Child IVs | Which values supply each saved IV, including source selection, random ranges, items, mutation and later changes? | 1.0.5.102999 / 2026-10-26 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#child-ivs) / [Evidence](assessments/1.0.5.102999/evidence.md#child-ivs); [item-derived extra-egg exclusion established](assessments/1.0.5.102999/evidence.md#shipped-item-sources-do-not-add-extra-egg-records) |
-| Wild-Pal passives | Which passives result from the specified spawn inputs, and how can capture effects change the saved list? | 1.0.5.102999 / 2026-10-29 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#wild-pal-passives) / [Evidence](assessments/1.0.5.102999/evidence.md#wild-pal-passives) |
-| Wild-Pal attacks | Which attacks are available overall for the specified spawn/level inputs, and how can capture change that set? | 1.0.5.102999 / 2026-10-29 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#wild-pal-attacks) / [Evidence](assessments/1.0.5.102999/evidence.md#wild-pal-attacks) |
-| Wild-Pal gender | How do the resolved species and spawn overrides determine saved gender, and does capture change it? | 1.0.5.102999 / 2026-10-24 | Verified | [Conclusions](assessments/1.0.5.102999/assessment.md#wild-pal-gender) / [Evidence](assessments/1.0.5.102999/evidence.md#wild-pal-gender) |
-
-A standard game-update review accounts for **all of the above**. These questions
-are used to identify explicit inputs, modes and output boundaries under the
-[workflow's scope rules](ASSESSMENT-WORKFLOW.md#define-the-questions-and-boundaries).
-Reports also record excluded modes and their effect on coverage.
-
-The workflow defines [coverage grades and investigation state](ASSESSMENT-WORKFLOW.md#investigation-state-and-verification-coverage).
-A finished investigation can have partial coverage. Within a partial mechanic,
-the report explains which calculations, activation conditions, and probability
-claims are established. The last-checked version/date advances only for the scope
-supported by evidence; record a later unsuccessful check separately rather than
-implying the older finding applies to the new version.
-
-[The changelog](CHANGELOG.md) records changes to checked versions, observed game
-mechanics and assessment scope. Game version is the primary
-identifier; platform, Steam build ID, executable hash, and asset identities
-distinguish the installation actually checked. If the version is unknown, say so
-and keep the review provisional rather than guessing a release label.
+| Child species | Which child ID results from the given parents, recipe/rank inputs and mode, including item effects and later replacements? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#child-species) / [Evidence](assessments/1.1.0.106683/evidence.md#child-species) |
+| Child gender | How is the selected child's saved gender assigned, including ratios, fixed genders and overrides? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#child-gender) / [Evidence](assessments/1.1.0.106683/evidence.md#child-gender) |
+| Child passives | Which passives can reach the child and with what selection/count rules, including items, mutation, failures and later changes? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#child-passives) / [Evidence](assessments/1.1.0.106683/evidence.md#child-passives) |
+| Child attacks | Which parental and natural attacks are available to the child, and how do item/mutation effects and equipment limits affect them? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#child-attacks) / [Evidence](assessments/1.1.0.106683/evidence.md#child-attacks) |
+| Child IVs | Which values supply each saved IV, including source selection, random ranges, items, mutation and later changes? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#child-ivs) / [Evidence](assessments/1.1.0.106683/evidence.md#child-ivs) |
+| Wild-Pal passives | Which passives result from the specified spawn inputs, and how can capture effects change the saved list? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#wild-pal-passives) / [Evidence](assessments/1.1.0.106683/evidence.md#wild-pal-passives) |
+| Wild-Pal attacks | Which attacks are available overall for the specified spawn/level inputs, and how can capture change that set? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#wild-pal-attacks) / [Evidence](assessments/1.1.0.106683/evidence.md#wild-pal-attacks) |
+| Wild-Pal gender | How do the resolved species and spawn overrides determine saved gender, and does capture change it? | 1.1.0.106683 / 2026-12-19 | Verified | [Conclusions](assessments/1.1.0.106683/assessment.md#wild-pal-gender) / [Evidence](assessments/1.1.0.106683/evidence.md#wild-pal-gender) |
 
 ### Supporting mechanics
 
 | Mechanic | Research question and current explanation | Last checked game version / date | Status |
 | --- | --- | --- | --- |
 | World-map coordinates | How do world positions become displayed X/Y coordinates and map pins? [Conclusions](assessments/1.0.5.102999/assessment.md#world-map-coordinates) / [Evidence](assessments/1.0.5.102999/evidence.md#world-map-coordinates) | 1.0.5.102999 / 2026-11-22 | Verified for MainMap labels and pin projection |
-| Egg-production time | What is the normal Breeding Farm's base time, and which mechanics affect the timer or egg production? [Conclusions](assessments/1.0.5.102999/assessment.md#egg-production-time) / [Evidence](assessments/1.0.5.102999/evidence.md#egg-production-time) | 1.0.5.102999 / 2026-11-23 | Verified for base time and timing inputs |
+| Egg-production time | What is the normal Breeding Farm's base time, and which mechanics affect the timer or egg production? [Conclusions](assessments/1.1.0.106683/assessment.md#egg-production-time) / [Evidence](assessments/1.1.0.106683/evidence.md#egg-production-time) | 1.1.0.106683 / 2026-12-15 | Partial (last verified for base time and timing inputs in [1.0.5.102999](assessments/1.0.5.102999/assessment.md#egg-production-time)) |
 
-These get targeted reviews when a change, reported problem, or explicit request
-calls for one. They aren't required for a standard game-update review, and their
-older check dates don't prevent full verification of the required mechanics.
+We review these topics separately when a change, issue or request calls for it.
+They don't affect full verification of the eight required mechanics.
+
+The [timing review](assessments/1.1.0.106683/assessment.md#egg-production-time)
+finished with gaps. We confirmed the normal farm's five-minute base time,
+how breeding speed affects it and when the strongest bonus in the checked
+group takes precedence. We only partly verified bonus activation, how bonuses
+combine and how the combined breeding/incubation facility sets its timer.
 
 ## Choose a starting point
 
@@ -95,11 +79,8 @@ and selected observations in `evidence.md`. Both belong to one game-version repo
    checks test the reconstructed calculation; PalCalc tests check its implementation.
    Neither independently verifies the recovered instructions or runs the game.
 
-The published report must stand without the original chat, ignored working files,
-or other investigation passes. References to prior reports may use only accepted
-reviews, identified by version and scope. Omit rejected or intermediate review
-history and local repository state such as staged, unstaged or unrelated changes. An independent executable inspection follows the investigation workflow;
-reviewing completed evidence doesn't itself authorize a new native session.
+Reviewing published findings uses retained evidence. To inspect the game
+executable independently, [start an investigation](#run-an-assessment-yourself).
 
 ## Run an assessment yourself
 
@@ -143,26 +124,13 @@ to the remaining gaps using retained evidence first.
 
 ## Published reports
 
-- [1.0.5.102999 assessment](assessments/1.0.5.102999/assessment.md) and
-  [evidence](assessments/1.0.5.102999/evidence.md), Windows Steam build 25246127,
-  reviewed 2026-10-21–29. See the
-  [current coverage table](#current-verification-status) and mechanic sections
-  for scope and conditions.
+Each version has an assessment with conclusions and a PalCalc comparison,
+plus an evidence file with the game rules, inputs and supporting observations.
 
-See the [changelog](CHANGELOG.md) for changes to checked versions, game mechanics
-and assessment scope.
-
-```text
-assessments/<game-version>/
-  assessment.md   conclusions per mechanic, changes, PalCalc comparison, checks
-  evidence.md     full scoped game model, inputs, selected native/data evidence
-```
-
-Use stable headings for the required mechanics in both files, as shown in the
-[template](ASSESSMENT-TEMPLATE.md). Dates belong in the report, rather than naming
-a separate report for each investigation. Platform/build variants of the same
-release must have distinct, explicitly scoped sections or folders; one platform's
-findings don't verify another. See the workflow for provisional unknown versions.
+| Game version | Windows Steam build | Required mechanics reviewed | Report |
+| --- | --- | --- | --- |
+| 1.1.0.106683 | 27199634 | Dec 14–19, 2026 | [Assessment](assessments/1.1.0.106683/assessment.md) / [Evidence](assessments/1.1.0.106683/evidence.md) |
+| 1.0.5.102999 | 25246127 | Oct 21–29, 2026 | [Assessment](assessments/1.0.5.102999/assessment.md) / [Evidence](assessments/1.0.5.102999/evidence.md) |
 
 ## Where information lives
 
@@ -192,30 +160,14 @@ Agents editing these docs must follow the workflow's
 
 ## When updating these docs
 
-- Accepted findings update the version report and status table. Update the
-  changelog when checked versions, observed game mechanics or assessment scope
-  change. Review the player explanation and relevant limitations as derived
-  summaries; link each summary to the detailed finding.
-- Solver changes prompt a review of the solver explanation, worked calculations,
-  and limitations. They don't establish new game verification or rewrite an older
-  report's comparison as though it reviewed today's code.
-- A correction to an accepted finding states the supported result and its evidence
-  in the affected report. Link the accepted baseline when explaining a changed
-  conclusion; keep intermediate or rejected reviews in private notes. Correct the
-  changelog if its version, game-change or scope record is affected. Don't describe
-  a changed interpretation as a game update without evidence.
-- Short explanations may repeat information for their audience. Keep one owner
-  for the detailed rule or procedure and review its linked summaries when it changes.
-  The player page and limitations page link here rather than maintaining separate
-  coverage tables.
-- Consolidate continued work into current mechanic sections under the workflow's
-  publication rules. Keep the hub's narrative short and link to the coverage table
-  and report rather than repeating status counts or each research pass.
-- Develop investigations in temporary `txt/` notes and promote established
-  material under the [publication boundary](ASSESSMENT-WORKFLOW.md#what-belongs-in-published-evidence).
-  Keep supporting evidence for material uncertainties public, without copying the
-  entire search history into `evidence.md`.
+- **Research findings** — Update the version report and the affected checklist
+  rows. Preserve earlier dates and grades for questions the evidence doesn't
+  cover. Review the mechanics explanation and limitations for affected summaries.
+- **Version, game or scope changes** — Follow the [changelog rules](CHANGELOG.md#recording-changes).
+  For a [correction](ASSESSMENT-WORKFLOW.md#conflicting-evidence-and-corrections),
+  identify the earlier conclusion and the evidence that changed it.
+- **Solver changes** — Review the solver overview, worked calculations and
+  limitations. Keep the version report's comparison tied to the revision it checked.
 
-The workflow defines [review close-out and PR readiness](ASSESSMENT-WORKFLOW.md#review-close-out-and-pr-readiness),
-including the best-practice expectation that research and related updates are
-complete for their agreed scope before merging to `main`.
+Follow the workflow for [publication](ASSESSMENT-WORKFLOW.md#5-publish-and-update-the-references)
+and [review close-out and PR readiness](ASSESSMENT-WORKFLOW.md#review-close-out-and-pr-readiness).

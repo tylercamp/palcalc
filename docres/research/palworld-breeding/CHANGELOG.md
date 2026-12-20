@@ -1,9 +1,24 @@
 # Mechanics changelog
 
-This records changes to the latest checked game version for a set of mechanics,
-observed changes in game mechanics, and changes to the questions or mechanics
-assessments target. The [research hub](README.md#current-verification-status)
-holds current coverage; version reports hold findings, evidence and corrections.
+This log tracks which game versions we've checked, what changed in the game
+and which questions the assessments cover. See the
+[research hub](README.md#current-verification-status) for current coverage.
+
+## 1.1.0.106683 - 2026-12-19: all eight required mechanics verified
+
+- **Verified version** — [1.1.0.106683](assessments/1.1.0.106683/assessment.md)
+  supersedes [1.0.5.102999](assessments/1.0.5.102999/assessment.md) for all eight
+  required mechanics on Windows Steam.
+- **Game changes** — The update added [eight special breeding recipes](assessments/1.1.0.106683/evidence.md#changed-recipe-and-character-inputs)
+  and a [camp breeding-speed bonus](assessments/1.1.0.106683/assessment.md#egg-production-time).
+  Removing some species variants from consideration didn't change which species
+  won the nearest-power comparisons we checked.
+- **Expanded coverage** — We established how [special mutation](assessments/1.1.0.106683/evidence.md#conditional-special-mutation-selection)
+  can produce Gold Chikipi and traced which traits the game saves after
+  [egg collection, hatching and capture](assessments/1.1.0.106683/assessment.md#saved-output-boundaries-and-completion).
+- **Egg-production time** — The [timing review](assessments/1.1.0.106683/assessment.md#egg-production-time)
+  confirmed the normal farm's five-minute base time and rate calculation.
+  Bonus activation, stacking and the combined facility's timer remain partly verified.
 
 ## 1.0.5.102999 — 2026-11-23: normal Breeding Farm timing
 

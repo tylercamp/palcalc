@@ -6,7 +6,7 @@ how those mechanics are used to search for breeding paths.
 
 For farm-bred eggs, the child's species, gender, IVs, passives and inherited
 attacks are determined when the egg is produced. See the
-[generation-to-hatch evidence](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#shared-child-save-boundary)
+[generation-to-hatch evidence](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#normal-farm-world-egg-through-saved-contents)
 and the separate [world-egg pickup effects](#world-egg-pickup-effects) for the
 collection-time exceptions.
 
@@ -16,6 +16,8 @@ Choose a topic:
 - [Passive inheritance](#passive-skills), including [Special Cakes](#special-cakes)
 - [Attack inheritance](#activeattack-skills)
 - [IV inheritance](#ivs)
+- [Mutation](#mutation), including [special mutation and Gold Chikipi](#mutation-species)
+- [Egg pickup bonuses](#world-egg-pickup-effects) and [egg-production time](#egg-production-time)
 - [Gender](#gender) and [wild Pals](#wild-pals)
 - [Which versions and mechanics have been checked](#assessment-coverage)
 - [PalCalc's limitations and search tradeoffs](LIMITATIONS.md)
@@ -32,6 +34,13 @@ extracts the game data used by these rules; see the
 
 ## Assessment coverage
 
+The breeding and wild-Pal rules below have been checked against Palworld
+**1.1.0.106683** on Windows Steam, using the unmodified game. Chances are calculated
+from the game's rules rather than measured by repeatedly breeding or catching
+Pals. The [current assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md)
+explains what was checked and its limits. [Egg-production timing](#egg-production-time)
+has only been partly checked.
+
 The [research checklist](docres/research/palworld-breeding/README.md#current-verification-status)
 records the last checked game version and date for each mechanic, with links to
 its conclusions and evidence. The [research changelog](docres/research/palworld-breeding/CHANGELOG.md)
@@ -39,56 +48,41 @@ records changes to checked versions, game mechanics and assessment scope.
 
 ## Pal Species
 
-Each Pal species has a breeding power (`CombiRank` in `DT_PalMonsterParameter`).
-The game first checks for a special recipe (`DT_PalCombiUnique`) matching the
-parents, including their genders where required. It uses the first matching
-recipe in table order.
-
-If no recipe applies, it uses the parents' breeding powers to choose a child. For
-normal breeding powers, this means: take the average of the parents' powers, round
-up, then adding any item rank adjustment. It selects an eligible child with the
-nearest power, breaking distance ties by breeding priority (`CombiDuplicatePriority`
-in `DT_PalMonsterParameter`), and if there is still a tie, Palworld picks the option
-which appears first in the game files.
+Each species has a breeding power (`CombiRank` in `DT_PalMonsterParameter`).
+Unless the parents match a special recipe, the game looks for a species
+whose power is close to the parents' average.
 
 For ordinary breeding, the steps are:
 
-> 1. Check special recipes, including parent-gender requirements. If one matches,
+> 1. Check special recipes (`DT_PalCombiUnique`) in table order, including
+>    parent-gender requirements. For the first match,
 >    use its child species and skip steps 2–4.
 > 2. Average the parents' breeding powers, round up, and add any item power adjustment.
 > 3. Exclude special-recipe children, bosses and other ineligible species from the candidates.
 > 4. Select the nearest breeding power. Break distance ties by higher breeding
->    priority, then use the first entry in table order if priorities also tie.
+>    priority (`CombiDuplicatePriority` in `DT_PalMonsterParameter`), then use
+>    the first entry in table order if priorities also tie.
 > 5. Roll for Alpha conversion. If it succeeds and the selected species has an
 >    Alpha form, use that form.
 
-Breeding two identical variants doesn't always preserve that variant. For example,
-without mutation or an item power adjustment, two flower-crowned Gumoss select
-ordinary Gumoss, which can then become an Alpha.
-[Selection rules and exceptions](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-species).
+For species that can currently breed, two parents of the same species produce
+that species, with a chance of an Alpha child. This applies to nonmutated eggs
+using the game's current breeding items.
+[Selection details](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#changed-recipe-and-character-inputs).
 
 _Note: Some special recipes have gender requirements. In particular, the child of
 Katress + Wixen may change depending on parent genders._
 
-To see how PalCalc builds its list of breeding pairs, see the
-[solver's species database explanation](PalCalc.Solver/README.md#species-database).
+The [solver overview](PalCalc.Solver/README.md#species-database) explains how
+PalCalc builds its list of breeding pairs.
 
 ## Passive Skills
 
-PalCalc's original passive-inheritance model was based on
-[/u/mgxts's reverse engineering](https://www.reddit.com/r/Palworld/comments/1af9in7/passive_skill_inheritance_mechanics_in_breeding/).
-The explanation below is supported by our
-[game-code analysis of Palworld 1.0.5.102999](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-passives).
-The original two-stage process still matches ordinary inheritance; the current
-findings also establish Special Cake behavior and the random-selection bug
-described below.
-
-The first roll asks for one to four passives from the parents. If the parents
-have fewer unique passives than requested, the child inherits the available ones.
-The second roll asks for zero to three random additions, limited by the remaining
-slots on the child. The default weights (`Combi_PassiveInheritNum` and
-`Combi_PassiveRandomAddNum` in `BP_PalGameSetting`, both `[4, 3, 2, 1]`) give the
-following chances for those rolls:
+A child can have up to four passives. In ordinary breeding, the game rolls
+twice, first for how many passives to inherit from the parents, then for how
+many random additions to try. Each roll uses the same default weights
+(`[4, 3, 2, 1]` for `Combi_PassiveInheritNum` and `Combi_PassiveRandomAddNum`
+in `BP_PalGameSetting`).
 
 | Requested parental count | Chance | Random-add attempts | Chance |
 | --- | ---: | --- | ---: |
@@ -101,19 +95,52 @@ The ordinary process is:
 
 > 1. Combine the passive lists from both parents and remove duplicates
 > 2. Roll the number of passives to inherit
-> 3. Choose that many passives from the parents' combined list at random
+> 3. Choose that many distinct passives at random, or take all of them if
+>    fewer are available
 > 4. Roll the number of random passives to add
 > 5. Attempt those random additions, up to the four-passive limit
 
-Passive inheritance happens in two stages: the child first inherits passives
-from its parents (steps 1-3), then the game may add random passives (steps 4-5).
+For example, if the game rolls three inherited passives but the parents have
+only two distinct passives, the child inherits both. That leaves room for
+up to two random additions.
+
+PalCalc's original model came from
+[/u/mgxts's reverse engineering](https://www.reddit.com/r/Palworld/comments/1af9in7/passive_skill_inheritance_mechanics_in_breeding/).
+Our [current assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-passives)
+confirms the two rolls and explains the exceptions below.
+
+### Special Cakes
+
+Special Cakes (`Cake05`, with `PassiveInheritCountOverride=4` in
+`DA_BreedingItemEffectData`) replace both passive-count rolls with a target of
+four passives.
+Other breeding items have different effects; see the
+[item-effect table](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#shared-serialized-inputs).
+
+When using Special Cakes:
+
+- If the parents have at least four unique passives between them, the child
+  inherits four of those passives.
+- If the parents have fewer than four, the child inherits all of them and the
+  game tries to fill the remaining slots with random passives.
+
+For example, if the parents only have Lucky and Runner between them, the child
+inherits both and the game attempts to add two random passives.
+
+The [random-selection bug](#random-passive-selection-bug) can leave the child
+short of four passives when random filling is needed. [Mutation](#mutation-passives)
+can also displace inherited passives.
+
+For the calculations and how cakes are used in solver search, see the
+[solver overview](PalCalc.Solver/README.md#choosing-the-breeding-method) and
+[Special Cake probability example](PalCalc.Solver/README-BREED-ESTIMATE.md#special-cake-override).
 
 ### Random-passive selection bug
 
 An apparent bug in the game can cause it to skip a random passive it tried to add,
 leaving the child with fewer passives. It can also change which random passives
 are more likely to be chosen. The
-[passive assessment](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-passives)
+[passive assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-passives)
 explains the bug and gives an example using the current game data.
 
 For nonmutated eggs, the table below shows the **calculated chance per egg that
@@ -132,55 +159,25 @@ as how many random additions the game tries.
 
 These calculations use the default game data, treat the random rolls as
 independent, and assume each possible lottery number is equally likely.
-The [full calculation](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#nominal-per-egg-fill-failure-probabilities)
-records the assumptions and examples. These rates also don't tell us how far
-PalCalc's breeding-time estimates might differ; see the
+The [current assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-passives)
+confirms that the random passive list and weights still match those used in the
+[earlier calculation](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#nominal-per-egg-fill-failure-probabilities).
+How much this affects PalCalc's breeding-time estimates remains unknown. See the
 [limitations page](LIMITATIONS.md#random-passive-selection-bug).
 
-### Special Cakes
+### Choosing parents
 
-Special Cakes (in-game name `Cake05`, with `PassiveInheritCountOverride=4` in
-`DA_BreedingItemEffectData`) will replace both passive-count rolls with a target of
-four passives.
-Other breeding items have different effects; see the
-[item-effect table](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#shared-inputs-and-arithmetic).
+Only the combined set of distinct passives matters for ordinary inheritance.
 
-When using Special Cakes:
+- Splitting the same four passives between parents as `2 + 2`, `3 + 1` or `4 + 0` gives the same odds.
+- Having the same passive on both parents doesn't make it more likely to be inherited.
+- Extra unwanted passives can reduce the chance of inheriting the ones you want.
+- To breed a child with no passives, both parents must have none.
 
-- If the parents have at least four unique passives between them, the child
-  inherits four of those passives.
-- If the parents have fewer than four, the child inherits all of them and the
-  game tries to fill the remaining slots with random passives.
-
-For example, if the parents only have Lucky and Runner between them, the child
-inherits both and the game attempts to add two random passives.
-
-The random-selection bug described above can leave the child short of four
-passives when random filling is needed. [Mutation](#mutation-and-talent-bonus-items)
-can also change which passives the child receives.
-
-For the calculations and how cakes are used in solver search, see the
-[solver overview](PalCalc.Solver/README.md#choosing-the-breeding-method) and
-[Special Cake probability example](PalCalc.Solver/README-BREED-ESTIMATE.md#special-cake-override).
-
-### Important Details
-
-**a.** The game combines and deduplicates the parents' passives before making its
-selection. This means:
-
-- Distribution of passives between parents has no effect - e.g. `2 + 2`, `3 + 1`, `4 + 0` all behave the same
-- Having the same passive on both parents doesn't make it more likely to be inherited
-- Additional unwanted passives reduce the chance of selecting the desired passives
-
-**b.** Wild Pals can start with species-specific passives, such as Gorirat's
+Wild Pals can start with species-specific passives, such as Gorirat's
 Conceited, before random additions. These aren't automatically added to bred
 children; they affect inheritance when actually present on a parent. Special spawn
 and capture paths have their own inputs; see [wild Pals](#wild-pals).
-
-**c.** The "inherited from parents" count is an _upper limit_ on what to inherit. 
-If the game rolls three but the parents only have two, the child inherits those two. 
-
-**d.** If any parent has at least one passive, the child will always have at least one passive. The only way to get a child with zero passives is if the parents have zero passives.
 
 For a full walkthrough of the probability calculations, see
 [Estimating Breeding Time for Inheriting Passives](PalCalc.Solver/README-BREED-ESTIMATE.md).
@@ -206,22 +203,23 @@ its final available moves.
 
 With a Special Cake (`bInheritAllActiveSkills=true` in `DA_BreedingItemEffectData`),
 the child inherits all eligible equipped attacks from both parents, rather than
-just one. Since only three attacks can be equipped by any pal, each parent can
+just one. Since only three attacks can be equipped by any Pal, each parent can
 contribute at most three equipped attacks.
 
-### Important Details
-
-**a.** If the two parents each have one attack equipped, and only one of them is a desired attack, there's a 50/50 chance of inheriting that attack. (Two attacks to pick from.) But if the other parent equips a non-inheritable attack, the desired attack chance is 100%. (One attack to pick from.)
+For example, in ordinary breeding, if each parent equips one distinct
+inheritable attack, each attack has a 50% chance of passing down. If one
+parent switches to a non-inheritable attack, the other parent's attack is
+guaranteed to pass down.
 
 Available attacks include inherited moves and the species' natural moves
 (`DT_WazaMasterLevel`) through the Pal's current level.
-See the [attack assessment](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-attacks)
+See the [attack assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-attacks)
 for the inheritance rules and checked hatch routes.
 
 ## IVs
 
 IVs are the underlying HP, Attack, and Defense values, called talents in the game
-data. The [IV assessment](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-ivs)
+data. The [IV assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-ivs)
 establishes the inheritance process below.
 
 ### IV source selection
@@ -234,13 +232,13 @@ That means asking for HP can give different odds from asking for Attack or Defen
 The default weights `[3, 2, 1]` (`Combi_TalentInheritNum` in `BP_PalGameSetting`)
 choose between these groups, giving the calculated chances below.
 See the
-[recorded game inputs](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#shared-inputs-and-arithmetic).
+[recorded game inputs](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#shared-serialized-inputs).
 
 | Selection group | Calculated chance | Possible stats taken from parents |
 | --- | ---: | --- |
 | First | 50% | HP **or** Attack **or** Defense |
-| Second | 33% | HP+Attack+Defense **or** HP+Defense **or** HP+Attack |
-| Third | 16% | HP+Attack+Defense |
+| Second | 33⅓% | HP+Attack+Defense **or** HP+Defense **or** HP+Attack |
+| Third | 16⅔% | HP+Attack+Defense |
 
 The first two groups have multiple sub-options, which Palworld chooses at random.
 Each inherited stat has a separate 50/50 choice between
@@ -251,19 +249,23 @@ Current verification of the exact selection process is tracked in the
 The [solver's IV calculations](PalCalc.Solver/README.md#iv-probabilities) explain
 how those rules become probability and effort estimates.
 
-### Mutation and talent-bonus items
+### IV bonuses
 
-Some [breeding items](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#shared-inputs-and-arithmetic)
-(Mushroom Cake - `Cake02`, and `Cake04` - Extravagant Vegetable Cake, in `DA_BreedingItemEffectData`) add a separate 1–5 bonus
-to each ordinary offspring IV, capped at 100, _after_ the child IV is selected.
-Mutation instead gives fresh IVs in the default range 90–100 (`Combi_MutationMinTalent=90` in the native game
-settings), _skipping_ both parental IV inheritance and the item bonus.
+In ordinary breeding, Mushroom Cake (`Cake02`) and Extravagant Vegetable Cake
+(`Cake04`) add 1–5 points to each IV after the game selects its value, up to
+a maximum of 100.
+See the [item effects](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#shared-serialized-inputs)
+in `DA_BreedingItemEffectData`. PalCalc omits these bonuses from its estimates.
 
-Mutation also attempts an extra attack of the child's primary element, which may
-duplicate one the child already has. Species and passives use separate selection
-rules from ordinary breeding.
+## Mutation
 
-#### Mutation species
+Mutation changes how the game chooses the child's species and passives.
+It also replaces IV inheritance and item bonuses with fresh rolls from 90 to 100
+(`Combi_MutationMinTalent=90` in the native game settings). The game tries to
+add an extra attack of the child's primary element, which may duplicate one
+the child already has. PalCalc's estimates omit mutation.
+
+### Mutation species
 
 Mutation skips special recipes and uses a randomized breeding-power calculation:
 
@@ -275,12 +277,23 @@ Mutation skips special recipes and uses a randomized breeding-power calculation:
 3. Use the selected species' Alpha form if one is available. This replaces the
    ordinary Alpha-conversion roll.
 
-The [mutation species model](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#child-species)
+The [mutation species model](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#child-species)
 gives the exact arithmetic and settings behind the target power.
 
-#### Mutation passives
+The combined breeding/incubation facility has an additional **special mutation**
+chance. If an egg is already mutating and the species initially chosen has a
+breeding power of 140 or less, there is a 60% chance of choosing from a special
+set of species instead. This set includes Gold Chikipi, and a successful special
+mutation gives the child perfect IVs (100 in every stat).
 
-Without a passive-count override, the game:
+This extra chance isn't available at the ordinary breeding farm, and it isn't
+the chance of an egg mutating in the first place. See the
+[special-mutation rules](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#conditional-special-mutation-selection)
+for the eligible species and their chances of selection.
+
+### Mutation passives
+
+Without a Special Cake, the game:
 
 1. Draws one mutation passive and one high-rank random passive, removing duplicates.
 2. Randomly selects distinct parental passives not already present until the
@@ -298,28 +311,27 @@ absent from both the outcome and the new high-rank choice. Any successful mutati
 draw goes first, followed by any successful high-rank draw and then the cake
 outcome; the list is trimmed to four. A draw with no eligible candidate adds
 nothing. These new entries can therefore displace parental passives.
-See the [full passive model](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#child-passives)
+See the [full passive model](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#child-passives)
 for the selection and exclusion rules.
-
-PalCalc's estimates omit mutation and IV bonuses. The
-[version report](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-ivs)
-links the detailed rules for these modes.
 
 ## World-egg pickup effects
 
-On the [world-egg pickup route covered by the report](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-ivs),
-partner effects can turn an egg into an Alpha egg (`EggAlphaConversion`) or grant
-an additional egg (`EggObtainExtraEgg`; partner-effect rows in `DT_PassiveSkill_Main`).
-Alpha conversion keeps the existing child's traits. The additional egg can have
-rerolled IVs and, for mutation eggs, changed passives; its gender and attacks
-remain copied. These changes to the additional egg don't reroll the original child.
+How you collect an egg determines whether partner bonuses can apply.
 
-Collection method matters. The breeding farm's direct hatch and container pickup
-keep the generated child's traits. In the checked drop-and-pickup route, an
-existing egg also keeps its saved IVs and doesn't receive the extra-egg roll above.
+- **Pick up a newly laid egg at the normal Breeding Farm.** Eligible active
+  companions can turn it into an Alpha egg (`EggAlphaConversion`) or give you
+  an extra egg (`EggObtainExtraEgg` in `DT_PassiveSkill_Main`).
+- **Hatch directly or collect from the facility's container.** The child keeps
+  its generated traits and you skip the extra-egg roll.
+- **Drop an egg from your inventory and pick it up again.** The egg keeps its
+  saved traits and you don't get another chance at an extra egg.
 
-Bonuses depend on the active companions and their eligibility. The report gives
-the [effect conditions and combination rules](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#pickup-effect-conditions-tribe-grouping-and-activation-masks).
+Alpha conversion keeps the original child's saved traits. An extra egg can
+have different IVs and, for mutation eggs, different passives. Its gender and
+attacks stay the same. The original child is unaffected.
+
+See the [pickup rules](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#legacy-egg-pickup-transformations)
+and [partner bonus conditions](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#partner-effect-definitions-and-contributing-record-boundary).
 
 ## Gender
 
@@ -330,10 +342,10 @@ Ordinary and mutated children use the selected species' gender ratio. Fixed or
 absent genders occur on special encounter forms: for example, raid Bellanoir
 variants are configured female-only, tower Shadowbeak forms male-only, and police
 Rayhound/Nitewing forms genderless. These settings belong to those special forms,
-not their ordinary species. The [special-encounter snapshot](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#special-encounter-gender-rows)
-lists the relevant game-data rows.
+not their ordinary species. The [earlier encounter examples from 1.0.5.102999](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#special-encounter-gender-rows)
+illustrate how the game sets gender separately for each form.
 
-See the [gender assessment](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#child-gender)
+See the [gender assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#child-gender)
 for the game rules, and [gender handling](PalCalc.Solver/README.md#gender) for
 PalCalc's estimates.
 
@@ -382,7 +394,7 @@ pool and selection helper as breeding (`AddPal` in `DT_PassiveSkill_Main`). The
 attempt can fail to add a passive.
 
 These weights come from the game code and are not visible in the game's assets.
-See the [initialization evidence](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#wild-pal-passives)
+See the [initialization evidence](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#wild-pal-passives)
 for their source and the conditions which control random filling. PalCalc uses
 these weights and the remaining slots to estimate capture effort, with the
 [assumption that random filling succeeds](LIMITATIONS.md#wild-random-passive-counts).
@@ -396,24 +408,30 @@ Pal already has three passives, the first successful Yakumo passive fills its
 last slot; later passives aren't checked. Earlier passives get priority for the
 remaining space, rather than a larger per-roll bonus. With enough room for every
 eligible passive, this slot competition disappears.
-[Order and four-slot rules](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#capture-source-traversal-order).
+See the [current capture rules](docres/research/palworld-breeding/assessments/1.1.0.106683/evidence.md#shared-capture-calculation-and-storage-boundary)
+and the [original walkthrough of passive order](docres/research/palworld-breeding/assessments/1.0.5.102999/evidence.md#capture-source-traversal-order).
 
-The version report covers [wild passives and capture conditions](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#wild-pal-passives),
-[available attacks and special encounters](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#wild-pal-attacks),
-and [gender](docres/research/palworld-breeding/assessments/1.0.5.102999/assessment.md#wild-pal-gender).
+The version report covers [wild passives and capture conditions](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#wild-pal-passives),
+[available attacks and special encounters](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#wild-pal-attacks),
+and [gender](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#wild-pal-gender).
 See the
 [solver overview](PalCalc.Solver/README.md#2-build-the-starting-candidates) for
 how PalCalc represents available wild Pals.
 
 ## Egg-production time
 
-Producing an egg at the breeding farm is separate from hatching it in an
-incubator. Both can contribute to the time needed for a breeding path.
+At the normal Breeding Farm, producing one egg takes **five minutes** of
+uninterrupted breeding at the base rate (`BreedRequiredRealTime=300` seconds
+in `BP_BuildObject_BreedFarm`). Incubation takes additional time.
 
-The exact farm timing formula, including activity, sleep, and breeding-speed
-modifiers, hasn't received a completed game-code assessment here. PalCalc uses a
-configurable estimate; its [timing calculation](PalCalc.Solver/README.md#egg-production-time)
-and assumptions are documented in the solver README.
+The parents' breeding-speed bonuses add together, then the camp bonus
+multiplies that rate. For example, with no parent bonuses and a 50% camp
+bonus, one egg takes **3 minutes 20 seconds**.
+
+The [timing assessment](docres/research/palworld-breeding/assessments/1.1.0.106683/assessment.md#egg-production-time)
+only partly establishes when camp bonuses apply, how they combine and how the
+combined breeding/incubation facility sets its timer. PalCalc uses a
+[configurable time estimate](PalCalc.Solver/README.md#egg-production-time).
 
 ## Further reading
 
