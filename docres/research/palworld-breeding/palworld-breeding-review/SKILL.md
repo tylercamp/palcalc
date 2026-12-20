@@ -59,6 +59,11 @@ gameplay conditions supplying them. Review activation and probability coverage
 explicitly where they differ; don't let a conditional answer imply an unconditional
 rate. A process change alone doesn't justify upgrading verification grades.
 
+Check each claimed gap against the workflow's
+[relevance and stopping rule](../ASSESSMENT-WORKFLOW.md#deciding-what-to-investigate-next).
+Use retained evidence to [assess coverage](../ASSESSMENT-WORKFLOW.md#investigation-state-and-verification-coverage)
+for each affected mechanic. Flag stale caveats and unsupported guarantees.
+
 ## Derive the scoped PalCalc model
 
 Start from the full scoped game model in `evidence.md`, using pseudocode, a schema,
@@ -71,7 +76,7 @@ the same result. Keep dependencies that affect possible paths, final contents,
 probability, or expected effort; don't turn unresolved details into guarantees.
 
 Cover the requested child species/gender/passive/attack/IV and wild initialization
-or capture questions. For species, test recipe and gender precedence, roster,
+or capture questions. For a full species comparison, test recipe and gender precedence, roster,
 self-pair assumptions, arithmetic/item inputs, ties/table order, and final-ID
 replacements. Matching the average alone does not prove graph equivalence; name
 live mismatches only when their data conditions are established. For gender and
@@ -83,7 +88,7 @@ contents. Supporting logic is reviewed only when scoped, not on every run.
 For each candidate difference:
 
 1. State what the documentation assumes and what the evidence establishes, with a resolvable source location for each. Consult saved instructions or pseudocode if a summarized finding cannot settle a branch, source label, ordering, or final write.
-2. Ask whether it changes the final inherited contents or their probabilities under valid inputs. Exclude naming differences, unused fields and initial equipment ordering when final inheritance is the user's concern.
+2. Ask whether it changes the scoped result under valid inputs, including possible paths, saved contents, probabilities or a requested supporting calculation. Exclude naming differences, unused fields and initial equipment ordering when final inheritance is the user's concern.
 3. Trace the consequence far enough to distinguish a cause from its symptom. A failed selection caused by a weight-array mismatch is not automatically a separate random-failure mechanic. Do not infer developer intent from observed behavior.
 4. Identify the relevant conditions: ordinary versus item override, candidate availability, count/index interpretation, eligibility, duplicate removal and requested-versus-achieved counts. Do not label an invariant violation or exhausted pool as an ordinary probability branch.
 5. Distinguish confirmed differences, conditional consequences and unresolved observations. Quantify only when needed and supported. Keep weights symbolic by default; if using documented values hypothetically, state those assumptions and separate parent-sourced values from accidental numerical matches.

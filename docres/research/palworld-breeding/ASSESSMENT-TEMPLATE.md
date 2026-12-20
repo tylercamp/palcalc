@@ -132,14 +132,12 @@ For each heading, give:
 - **Baseline comparison, when in scope:** name both subjects and the document/code
   revisions being compared, their agreement or discrepancy, consequences for the
   requested behavior, and unresolved data conditions.
-- **Remaining gaps:** which question each gap affects and its consequence for the
-  answer. If further tracing is warranted, state the missing fact and stopping
-  boundary under the workflow's dependency rule; otherwise explain why it remains
-  a conditional input or follow-up. Don't describe a documentation correction as
-  an implemented solver fix.
+- **Remaining gaps:** For each material unanswered question, give its consequence,
+  the observed connection and the observation needed to settle it. Apply the
+  workflow's [relevance and stopping rule](ASSESSMENT-WORKFLOW.md#deciding-what-to-investigate-next).
 
-For species, include recipes/genders, eligibility, rounding/item inputs, self-pairs,
-ties/table order, and final replacements. For wild Pals, distinguish spawn, learning,
+For a full species assessment, include recipes/genders, eligibility, rounding/item inputs, self-pairs,
+ties/table order, and final replacements. For scoped wild-Pal questions, distinguish spawn, learning,
 capture, and saved contents; recipe gender checks aren't child-gender generation.
 Add investigated supporting mechanics after the required mechanic sections in
 both files. Use matching topic headings so the summary links stay stable.

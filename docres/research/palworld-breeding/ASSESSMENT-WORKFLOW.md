@@ -1,15 +1,13 @@
 # Assessing and updating Palworld mechanics
 
-Start with the [mechanics checklist and current status](README.md#current-verification-status).
-This workflow defines what a review establishes and publishes. Use the
-[REA guide](REA-GUIDE.md) for technical investigation and the
-[template](ASSESSMENT-TEMPLATE.md) for the version report. The
-[review skill](palworld-breeding-review/SKILL.md) compares completed evidence with
-PalCalc; it doesn't start another investigation.
+**Starting a review?** Use the [checklist](README.md#current-verification-status)
+to identify the questions. This workflow defines scope, evidence and completion.
+The [REA guide](REA-GUIDE.md) supplies investigation techniques, the
+[template](ASSESSMENT-TEMPLATE.md) organizes findings and the
+[review skill](palworld-breeding-review/SKILL.md) compares retained evidence with PalCalc.
 
-Scope, decisions about further tracing, and completion are defined here. The hub
-lists the mechanic questions; the guide explains how to investigate them, and
-the template helps present the answers without creating additional requirements.
+**Resuming an investigation?** Revisit [Investigation decisions](#investigation-decisions)
+with the private checkpoint before querying the binary.
 
 ## Scope and version identity
 
@@ -18,9 +16,10 @@ mechanics in the checklist. A targeted task can investigate one mechanic without
 rechecking the others, but doesn't establish full version verification.
 
 Record the required topic/question set or checklist revision defining full
-coverage. When adding a topic, classify it as core (required) if it affects the
-accuracy or completeness of calculations relevant to the breeding solver.
-Classify other topics as supporting.
+coverage. Classify new topics by whether they determine possible breeding paths,
+offspring or captured Pal contents, or the probabilities used to estimate
+attempts. These are core questions. Supporting calculations such as converting
+attempts to elapsed time or positions to map coordinates get targeted reviews.
 Earlier full-coverage claims retain their recorded scope; expanded requirements
 need explicit assessment.
 
@@ -51,9 +50,15 @@ later edits leave the compared revision identifiable.
 
 For every mechanic, record ordinary, item, mutation, spawn, capture, or other
 relevant modes and the final observable boundary reached. An excluded mode is a
-visible limitation, not implicit coverage. Supporting mechanics such as map
-conversion are optional unless requested or implicated by a
-change or reported problem.
+visible limitation. Review supporting mechanics when requested or implicated
+by a change or reported problem.
+
+## Investigation decisions
+
+On resumption, recover the agreed questions and pending threads from the private
+checkpoint in `_REA-ANALYSIS/txt/<investigation-id>/`. Reconfirm the
+[target identity](#scope-and-version-identity). Apply the decisions below to
+retained evidence before planning another query.
 
 ### Define the questions and boundaries
 
@@ -84,6 +89,9 @@ the probability being claimed.
 The output boundary should explain player-relevant contents, not stop at an
 arbitrary helper return. It needn't reconstruct unrelated bookkeeping or every
 event in an effect's lifecycle once the required answer is supported.
+Full verification applies to the declared questions, inputs, modes and output
+boundary. Establishing those answers does not require proving that no unrelated
+game system could ever change the Pal later in its lifetime.
 
 Choose the model's form to fit the question: pseudocode, schema, decision table
 or state transitions. State whether PalCalc model derivation and implementation
@@ -91,24 +99,104 @@ comparison are applicable, outside the requested scope, or have no existing
 implementation to compare. Apply those stages according to the declared task;
 a game-only investigation can deliver its scoped findings without proposing code.
 
-## Deciding what to investigate next
+### Deciding what to investigate next
 
-Before following another dependency, state briefly:
+Before extending a trace, record one brief argument per thread in the private
+checkpoint. Related helper checks can share it.
 
-1. Which unanswered mechanics question could this change?
-2. What specific fact or observation would settle it?
-3. Where will this trace stop?
+1. **Question:** which declared mechanic and unanswered result does this affect?
+2. **Connection:** what observed call, input, recipient, saved object or data flow
+   connects this dependency to that result? Identify the relevant fields and when
+   they can still affect the output.
+3. **Consequence:** what different answers remain possible, and what specific
+   observation would distinguish them?
+4. **Stop:** what evidence will resolve this dependency or establish that it
+   cannot affect the declared answer?
 
-Continue when it can change a required answer or resolve an identified uncertainty.
-Otherwise record it as a conditional input or follow-up, explaining the limitation
-on the answer. A suspicious function or another caller alone isn't a reason to
-expand the investigation. Shared helpers still need checking when their behavior
-can change the result; this rule doesn't justify assuming they are harmless.
+An unresolved call receiving the subject's mutable save, an unverified
+replacement input or a subscriber that can trigger learning can justify a
+bounded check. A name, shared offset, extra caller or hypothetical callback
+alone cannot. When the connection is uncertain, first check just enough to
+identify the recipient, data flow or timing that would make it material.
 
-On continuation, first reassess the remaining questions against retained evidence.
-Reuse supported answers and plan only the missing observations, rather than
-starting another general discovery pass. Keep the current questions and next
-useful checks in the private checkpoint; don't maintain a second public task log.
+### Applying the stopping rule
+
+- **Continue** while a specific observation could distinguish outcomes for the
+  declared question. Check unresolved dispatch and shared helpers where the
+  applicable behavior could change that answer.
+- **Stop** once evidence establishes the effect, preservation or separation for
+  the declared configuration and output. Follow another notification only if
+  an observed connection, including shared state or a return path, could still
+  change the answer. Establishing separation doesn't require enumerating
+  hypothetical implementations.
+- **Defer** a material unanswered question only with its consequence and missing
+  observation recorded. Apply the [completion decision](#when-to-finish) before
+  ending the investigation with gaps.
+
+| Dependency | Example of applying the rule |
+| --- | --- |
+| Trait setter, replacement, mutable-save callback or unresolved virtual call | Identify the target and relevant writes through the declared saved output. Resolve the applicable implementation if the effect is still uncertain. Stop after the remaining transformations affecting that output are accounted for. |
+| Storage EXP notification | Determine whether the relevant notification can change the subject's saved level or learned availability. Other objects' delegates at the same offset are discovery false positives, not additional EXP dependencies. |
+| Reward or combat-state update for another recipient | Establish the recipient and affected fields. Stop when the effect is confined to that recipient's records or unrelated runtime state, unless an observed connection can affect the subject. |
+| Quest progression, UI or client notification | Trace it when it supplies a required generation input or can modify the subject's requested contents. Progress flags, unlocks and display updates don't require their whole downstream lifecycle once their separation from that output is established. |
+| Delayed despawn or replacement spawning | Check individual identity and snapshot/copy timing where these are unresolved. A newly generated replacement is a separate output; its later lifecycle is not a dependency of the original captured save merely because the same spawner created it. |
+
+Discovery inventories support these checks; completing an inventory is not itself
+a mechanics requirement. A claim about every subscriber needs evidence sufficient
+for that claim, but don't expand a bounded output question into a universal
+subscriber-absence claim. An empty or exhausted bounded search does not prove
+global absence.
+
+On continuation, mark each pending thread resolved, outside the question or
+still material. Retire speculative follow-ups and stale caveats. Keep only the
+missing observations for material gaps in the work plan. The checkpoint is
+private. Don't maintain a second public task log.
+
+### When to finish
+
+- **Ongoing:** further work on the declared questions is planned. A phase, turn,
+  token limit or requested pause ends a work period. Save the next check and
+  stopping boundary in the checkpoint.
+- **Finished:** the answers and remaining gaps have been delivered and no further
+  work is planned in this investigation. If gaps remain, say **finished with gaps**.
+  Explain why further work is deferred and why stopping fits the user's scope
+  after assessing retained evidence. A list of unknowns alone doesn't justify
+  stopping. Don't invent a retrospective reason for an earlier stop.
+
+Record this decision separately from coverage. Ending an investigation never
+upgrades a grade.
+
+## Verification standards
+
+### Investigation state and verification coverage
+
+Record [investigation state](#when-to-finish) separately. Grade each mechanic
+against its agreed questions, inputs, modes and output boundary.
+
+- **Verified:** recovered and checked for this version, with conclusions and evidence.
+- **Verified unchanged:** the previous rule still applies, supported by a recorded
+  comparison of all relevant code and data dependencies.
+- **Partial:** some questions or modes are established, with the remaining gaps named.
+- **Unresolved:** the available evidence doesn't establish the rule for this version.
+- **Not checked:** the question wasn't investigated, as in a targeted task.
+
+Within a partial mechanic, state which answers are established: for example,
+calculation verified, activation partial, probability conditional on the supplied
+effect set. Use a short explanation where needed, not a status for every function.
+A conditional calculation doesn't verify the broader gameplay claim.
+
+Every Partial or Unresolved grade needs a specific unanswered scoped question,
+its consequence and the observation needed to settle it. Generic speculation
+about other callbacks is insufficient.
+Propagate a shared gap only to mechanics whose answers depend on it: for example,
+an unresolved higher-level wild capture notification does not automatically block
+level-one child-gender verification. Conversely, a shared unverified generation
+input can affect several mechanics; identify that connection for each one.
+Reassessing a grade uses the retained evidence and unchanged question set, rather
+than requiring another native pass just because other threads remain open.
+
+Explain any grade change using evidence for the claim. A process change alone
+doesn't justify an upgrade.
 
 ### Probability claims
 
@@ -125,7 +213,41 @@ order relevant to success, not just replay. Don't simplify that effect away to
 finish the review. Static reconstruction alone doesn't establish live frequencies
 or RNG independence.
 
-## 1. Recover game behavior
+### Reviewing a game update
+
+Create the new version report from the checklist, using the previous accepted report as
+the comparison baseline. Compare the same questions, inputs, modes, and output
+boundaries; explain any change in scope. Use the coverage dispositions above.
+
+For **verified unchanged**, identify the earlier pseudocode/conclusions and record
+what was compared: code bodies and branches, shared helpers/callers/final writes,
+relevant tables, defaults, and item inputs. Explain why the comparison covers the
+mechanic. Matching an entire dependency's hash can avoid reanalysis; a changed
+hash requires determining whether the change affects this mechanic. A matching
+top-level function alone doesn't establish unchanged callees or assets. Different
+addresses don't establish different behavior. Retain enough comparison evidence
+to reproduce the conclusion without ignored caches.
+
+Full version verification requires every required mechanic to be verified or
+verified unchanged for the declared platform/configuration and required modes.
+An investigation can finish with partial or unresolved coverage under the rules
+above. List exclusions prominently; a review limited to ordinary breeding mustn't
+appear as full coverage of item or alternate behavior. Supporting mechanics aren't
+part of the full-verification requirement.
+
+The first comprehensive baseline has no previous complete report to inherit:
+establish its rules and evidence directly. Old hypotheses and maintained summaries
+can guide discovery, but aren't substitutes for the missing proof.
+
+Preserve prior accepted version reports. When correcting an accepted conclusion,
+state the current result and supporting evidence, and identify the accepted
+baseline when explaining the difference. Keep intermediate review history in
+private notes. Correct the changelog if its checked-version, game-change or scope
+record is affected; don't invent a historical game change.
+
+## Assessment procedure
+
+### 1. Recover game behavior
 
 Use a fresh `_REA-ANALYSIS/runs/<timestamp>-<id>/` under the repository root, or
 resume the same run after interruption. Keep script output, raw responses, traces,
@@ -143,10 +265,10 @@ Follow the [REA guide](REA-GUIDE.md), establishing behavior before consulting
 PalCalc's probability assumptions. GenDB readers provide names and input leads,
 not proof of native eligibility or branch semantics. Trace inputs, decisions,
 helpers, and final observable writes. Record missing proof rather than guessing.
-For a later version, use the dependency comparison below to avoid repeating work
-already justified as unchanged.
+For a later version, use the [dependency comparison](#reviewing-a-game-update)
+to avoid repeating work already justified as unchanged.
 
-## 2. Reconstruct the game model
+### 2. Reconstruct the game model
 
 Develop the model in temporary topic notes under `txt/`. Promote established
 parts into `evidence.md` as coherent sections per mechanic or shared process:
@@ -155,7 +277,7 @@ Include branches PalCalc intentionally omits. Full means complete within the
 stated scope, not every Palworld system. A partial mechanic can have established
 parts worth publishing; keep its unresolved boundaries explicit.
 
-### What belongs in published evidence
+#### What belongs in published evidence
 
 Each section of `evidence.md` should support a current conclusion or material
 limitation in `assessment.md`. Keep the game model and the observations needed
@@ -192,14 +314,14 @@ claim, and identify private Evidence IDs as optional provenance.
 Record the code and data dependencies needed to check this mechanic next time.
 Include the shared helpers, caller branches, relevant defaults/overrides, input
 tables, and later writes that could change the scoped conclusion. Apply the
-dependency decision above rather than enumerating every transitive subsystem.
+[stopping rule](#applying-the-stopping-rule) to bound the dependency list.
 Old addresses are breadcrumbs, not a dependency comparison.
 
 A symbolic algorithm doesn't verify current item values, species eligibility, or
 selection weights. Check the inputs needed to establish the claimed rule or
 probability; leave that part of the mechanic partial when its data isn't verified.
 
-## 3. State the conclusions and derive the PalCalc model
+### 3. State the conclusions and derive the PalCalc model
 
 In each mechanic's `assessment.md` section, state the game rule, covered modes,
 remaining unknowns, and links to the decisive evidence. This is the version's
@@ -215,7 +337,7 @@ doesn't mean failed selections or achieved counts can also be ignored.
 For each simplification, state when it gives the same result or label it an
 approximation. Don't assume a detail is harmless because PalCalc currently omits it.
 
-## 4. Compare with the recorded baselines
+### 4. Compare with the recorded baselines
 
 Compare game behavior with the previous accepted version report, where one exists, and
 the reduced PalCalc model with the named document/code baseline. These are different
@@ -231,13 +353,13 @@ discrepancies, deliberate approximations, and unresolved facts. A documentation
 discrepancy doesn't prove the code has the same discrepancy; inspect relevant
 implementation when requested or needed to settle that distinction.
 
-For species, compare recipes and genders, candidate eligibility, self-pairs,
+For a full species comparison, compare recipes and genders, candidate eligibility, self-pairs,
 ties/table order, item inputs, and final replacements as well as rank arithmetic.
 Don't claim affected live pairings without establishing the current data
 conditions. Apply the same discipline to other mechanics, distinguishing
 initialization, spawning, capture, and final persisted contents.
 
-### Conflicting evidence and corrections
+#### Conflicting evidence and corrections
 
 When findings appear incompatible:
 
@@ -252,7 +374,7 @@ When findings appear incompatible:
 5. Identify the exact accepted report revision being corrected and state the current
    supported result. Keep intermediate disagreement history in private notes.
 
-## 5. Publish and update the references
+### 5. Publish and update the references
 
 Keep one report per game version, with stable sections for every required
 mechanic in both files. Use the [template](ASSESSMENT-TEMPLATE.md).
@@ -329,7 +451,7 @@ don't label an implementation difference fixed merely because docs changed.
 See [document responsibilities](README.md#where-information-lives) and the authoring
 guidance below when choosing vocabulary and depth for each output.
 
-### Writing for each audience
+#### Writing for each audience
 
 These are authoring instructions, primarily for agents editing the docs. Apply
 them to the writing; audience announcements don't need to appear in the documents.
@@ -371,7 +493,7 @@ Retain material conditions and uncertainty in terms each audience can understand
 readers shouldn't need to reconstruct a caveat from evidence. Shortening a summary
 doesn't remove the version report's responsibility to retain its supporting detail.
 
-## 6. Implement only when requested
+### 6. Implement only when requested
 
 An assessment doesn't itself authorize solver or database changes. If requested,
 inspect the shared calculation and callers using repository CodeGraph instructions.
@@ -395,6 +517,9 @@ with the result:
   unresolved contradictions and dependent claims accounted for.
 - Evidence references resolve; summaries, coverage, dates, version identities and
   the declared question set agree.
+- Each coverage gap names a material unanswered result and its evidence boundary.
+  Remove stale generic callback/override caveats when their relevant effects have
+  been settled, and reassess each affected mechanic's grade independently.
 - Supporting-mechanics links, checked dates, and coverage agree between the
   versioned assessment and the research hub.
 - Each finding has an explicit PalCalc disposition: implemented and checked,
@@ -416,82 +541,6 @@ or an explicit, documented scoping or modeling decision. Reports, coverage summa
 solver documentation and limitations should agree on that disposition. Ongoing
 investigations and unexplained implementation gaps should remain on the branch.
 Treat this as a best-practice convention. A finished investigation can retain
-justified coverage gaps under the completion rules below; a bare TODO leaves the
+justified coverage gaps under the [completion rules](#when-to-finish); a bare TODO leaves the
 implementation disposition open. This convention does not authorize implementation
 outside the requested scope or narrowing agreed questions merely to finish a PR.
-
-## Investigation state and verification coverage
-
-Record investigation state separately from what has been verified:
-
-- **Ongoing:** further work on the declared questions is planned.
-- **Finished:** the answers and remaining gaps have been delivered, with no further
-  work planned in this investigation. Say explicitly when it finished with gaps.
-
-A turn, phase, or token-budget boundary ends a work period, not the investigation.
-Keep the investigation Ongoing when further work on its declared questions remains
-planned. Finishing with gaps is a separate decision: explain why the remaining
-questions are deferred and why that delivery boundary is appropriate for the
-user's scope. A list of missing evidence, or a request to stop after one phase,
-does not supply that explanation. Record the actual reason; don't invent a
-retrospective justification for an earlier stop.
-
-Each mechanic also needs a coverage disposition:
-
-- **Verified:** recovered and checked for this version, with conclusions and evidence.
-- **Verified unchanged:** the previous rule still applies, supported by a recorded
-  comparison of all relevant code and data dependencies.
-- **Partial:** some questions or modes are established, with the remaining gaps named.
-- **Unresolved:** the available evidence doesn't establish the rule for this version.
-- **Not checked:** the question wasn't investigated, as in a targeted task.
-
-Verification applies to the recorded questions, inputs, modes, and output boundary.
-Within a partial mechanic, state which answers are established: for example,
-calculation verified, activation partial, probability conditional on the supplied
-effect set. Use a short explanation where needed, not a status for every function.
-A conditional calculation doesn't verify the broader gameplay claim.
-
-The investigation can finish with gaps when those gaps and their consequences are
-explained, retained evidence has been assessed, and a reason for stopping is
-recorded under the separate completion decision above. Explain why further
-investigation is deferred, not just what remains unknown. Identify what further
-observation would be needed; don't treat each
-unknown as an instruction to keep tracing indefinitely. Stopping doesn't upgrade
-coverage. Full version verification still requires all required questions and
-modes to be supported; a finished report with missing answers remains partial.
-
-When continuing an existing report under these instructions, reassess its scope
-and gaps before querying the binary. Don't upgrade grades just because the process
-changed. A grade change needs an evidence-based explanation of the supported claim.
-
-## Reviewing a game update
-
-Create the new version report from the checklist, using the previous accepted report as
-the comparison baseline. Compare the same questions, inputs, modes, and output
-boundaries; explain any change in scope. Use the coverage dispositions above.
-
-For **verified unchanged**, identify the earlier pseudocode/conclusions and record
-what was compared: code bodies and branches, shared helpers/callers/final writes,
-relevant tables, defaults, and item inputs. Explain why the comparison covers the
-mechanic. Matching an entire dependency's hash can avoid reanalysis; a changed
-hash requires determining whether the change affects this mechanic. A matching
-top-level function alone doesn't establish unchanged callees or assets. Different
-addresses don't establish different behavior. Retain enough comparison evidence
-to reproduce the conclusion without ignored caches.
-
-Full version verification requires every required mechanic to be verified or
-verified unchanged for the declared platform/configuration and required modes.
-An investigation can finish with partial or unresolved coverage under the rules
-above. List exclusions prominently; a review limited to ordinary breeding mustn't
-appear as full coverage of item or alternate behavior. Supporting mechanics aren't
-part of the full-verification requirement.
-
-The first comprehensive baseline has no previous complete report to inherit:
-establish its rules and evidence directly. Old hypotheses and maintained summaries
-can guide discovery, but aren't substitutes for the missing proof.
-
-Preserve prior accepted version reports. When correcting an accepted conclusion,
-state the current result and supporting evidence, and identify the accepted
-baseline when explaining the difference. Keep intermediate review history in
-private notes. Correct the changelog if its checked-version, game-change or scope
-record is affected; don't invent a historical game change.

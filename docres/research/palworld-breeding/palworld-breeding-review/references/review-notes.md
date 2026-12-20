@@ -39,6 +39,9 @@ do not establish a build's behavior.
 - Distinguish an algorithm discrepancy from its practical impact. A demonstrated branch can matter structurally even when its frequency has not been evaluated.
 - Do not claim the current solver is wrong solely from the mechanics README. A code-accuracy question needs the actual implementation and relevant callers; a documentation comparison does not require a general code audit.
 - A useful final review has two lists: estimate-relevant discrepancies, followed by clarifications and unresolved boundaries. Do not mix confirmed differences with agreements, terminology corrections or unrelated details.
+- For capture, distinguish the subject's saved contents from another recipient's
+  rewards, runtime combat state and a separately generated Pal. Shared state or
+  copy timing can connect these effects to the subject.
 
 ## Species, gender, and wild-Pal boundaries
 

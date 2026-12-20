@@ -20,23 +20,22 @@ For new REA analysis or comparisons after a game update, start with the
 [mechanics checklist and status](docres/research/palworld-breeding/README.md#current-verification-status),
 then read the [assessment workflow](docres/research/palworld-breeding/ASSESSMENT-WORKFLOW.md)
 and relevant sections of the [REA guide](docres/research/palworld-breeding/REA-GUIDE.md).
-A standard game-update review accounts for every required mechanic. Follow the
-workflow's scope, further-tracing, and completion rules: define questions and
-output boundaries, justify new dependencies, and distinguish investigation state
-from verification coverage. A finished investigation can have documented gaps;
-it mustn't imply full version verification. Map conversion and breeding time are
-supporting topics, not required update checks.
+On resumption, revisit
+[Investigation decisions](docres/research/palworld-breeding/ASSESSMENT-WORKFLOW.md#investigation-decisions)
+with the private checkpoint before another query. Apply the
+[relevance and stopping rule](docres/research/palworld-breeding/ASSESSMENT-WORKFLOW.md#deciding-what-to-investigate-next)
+before extending a trace. Standard updates cover the full required checklist.
+Map conversion and breeding time are supporting topics.
 
 Agents must also read the assessment workflow before updating the research
 checklist or verification coverage. Follow its
 [review close-out and PR-readiness guidance](docres/research/palworld-breeding/ASSESSMENT-WORKFLOW.md#review-close-out-and-pr-readiness)
 before final delivery or preparing research changes for merge.
 
-Record game version as the primary identity, with build IDs/hashes as supporting
-metadata. Publish conclusions and evidence by game version and mechanic, update
-the checklist and changelog, and distinguish game changes from corrections to our
-understanding. Don't assume a skill will be discovered automatically: the workflow
-and guide above are the required starting points for investigation.
+For published research, organize findings by game version and mechanic. Use
+build IDs and hashes as supporting metadata. Follow the workflow for checklist
+and changelog updates, distinguishing game changes from corrections to our
+understanding.
 
 For reviewing completed findings, explicitly read the repository's
 [review skill](docres/research/palworld-breeding/palworld-breeding-review/SKILL.md)

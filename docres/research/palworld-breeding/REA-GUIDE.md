@@ -57,12 +57,10 @@ confident semantic label. Verified names do not establish current asset values.
 
 You own the investigation, live native session, progress, and report. Follow these phases directly; sub-agents are optional. Read the linked sections as needed and keep large evidence on disk.
 
-Before another discovery phase, check retained evidence against the remaining
-questions and identify the specific missing observation. A phase boundary is a
-checkpoint; it doesn't by itself finish the investigation. Follow the workflow's
-[investigation-state rules](ASSESSMENT-WORKFLOW.md#investigation-state-and-verification-coverage)
-for a separate completion decision. It isn't a requirement to close and reimport
-the binary. Keep a healthy,
+Before another discovery phase, use the private checkpoint and the workflow's
+[investigation decisions](ASSESSMENT-WORKFLOW.md#investigation-decisions) to
+identify the missing observation, if any. A phase boundary doesn't require
+closing and reimporting the binary. Keep a healthy,Keep a healthy,
 authorized session available across phases when supported and within the permitted
 lifetime. Export and close when ending native work, when requested, or when the
 environment requires it. Don't keep a session alive beyond its authorization or
@@ -74,7 +72,7 @@ process rules still apply.
 | 1. Identify inputs | [Inputs](#inputs-and-evidence-boundary), [Operations](#long-running-analysis) | Game version and source, platform, supporting build/hash, scope |
 | 2. Find anchors | [Names](#discovery-anchors-from-palcalc), [Native discovery](#native-discovery-with-rea) | Names/call paths that locate the relevant code |
 | 3. Resolve inputs | [Fields](#recovering-fields-and-defaults), [Assets if needed](#conditional-asset-work) | Input semantics needed to understand the findings |
-| 4. Recover calculations | [Mechanics](#mechanics-to-trace), [Helpers](#helpers-worth-creating-when-needed) | Conclusions, concise pseudocode, decisive evidence |
+| 4. Recover calculations | [Mechanics](#mechanic-specific-investigation-techniques), [Helpers](#helpers-worth-creating-when-needed) | Conclusions, concise pseudocode, decisive evidence |
 | 5. Verify | [Handoff](#verification-and-handoff) | Checks, limits, next useful comparison |
 
 Keep temporary topic notes and a continuation checkpoint under `txt/`: current
@@ -205,13 +203,32 @@ Use the Ghidra provider and preserve Evidence metadata/limitations. Discover sch
 | Prove data and address mappings | `read_bytes`, `address_to_file_offset` |
 | Preserve/release session | `export_evidence_bundle`, `close_binary` |
 
-Search for `UPalBreedingUtility::GenerateChildSaveParameter` and `PalBreedingUtility.cpp`. Follow diagnostic code xrefs to the containing function, then inspect calls and argument dataflow. Establish the roles of parent objects, child save data, settings, item effects, and generation flags.
+For child generation, search for `UPalBreedingUtility::GenerateChildSaveParameter` and `PalBreedingUtility.cpp`. Follow diagnostic code xrefs to the containing function, then inspect calls and argument dataflow. Establish the roles of parent objects, child save data, settings, item effects, and generation flags.
 
 Historical search seeds include `UPalCombiMonsterParameter::SetPassiveSkill` and `TestGetRandomSkillForPal`. Exact names may be absent; substring hits may be unrelated. Missing symbols/xrefs do not prove missing mechanics.
 
-Connect generation entry, orchestration, relevant ordinary/mutation paths, helpers, and final writes. Walk upward to branch decisions/offspring loops and downward through callbacks/lookups. Require two independent anchors for a gameplay role; preserve addresses and distinguish analyst labels from recovered names.
+Connect the entry point, mode selection, relevant helpers
+and final writes. Use two independent anchors when assigning a gameplay role
+to an unfamiliar routine. For supporting helpers, check the data flow or
+instructions that establish their effect on the scoped output. Preserve addresses
+and distinguish analyst labels from recovered names.
 
-Check body-range/terminal-call limitations for omitted tails. Follow JMP thunks and indirect callbacks. Reflection registration routines and exec wrappers are not necessarily gameplay implementations.
+Check body ranges for omitted tails and follow JMP thunks where needed.
+Reflection registration routines and exec wrappers can lead to the actual
+gameplay implementation.
+
+### Bounding callback and saved-output traces
+
+Use the workflow's [stopping rule](ASSESSMENT-WORKFLOW.md#applying-the-stopping-rule).
+Start at the call site. Recipient identity, mutable arguments and timing relative
+to the save copy can establish separation there. If the call could still affect
+the subject, resolve the applicable dispatch, aliases or delayed writes needed
+to determine its effect.
+
+Treat field-offset/name searches as candidate discovery. Distinguish object
+identity and field type before following a hit: the same offset can be a different
+object's delegate, a container count or stack space. Trace actual invocation or
+scheduling, not just a delegate reference constructed for removal.
 
 ## Recovering fields and defaults
 
@@ -241,72 +258,70 @@ Inspect only necessary properties/rows and composite parents. Establish merging 
 
 Previous compatible setup: CUE4Parse `1.2.2.202607`, Newtonsoft.Json `13.0.4`, .NET 10, `EGame.GAME_UE5_1`. Verify APIs/compatibility for the current build.
 
-## Mechanics to trace
+## Mechanic-specific investigation techniques
 
-For each mechanic, trace inputs through the branches and writes needed to explain
-the declared output. Establish answers neutrally from the current build. Follow
-later transformations that can change that output, applying the workflow's
-dependency rule rather than expanding automatically into every caller lifecycle.
+Choose techniques for the [unanswered question](ASSESSMENT-WORKFLOW.md#deciding-what-to-investigate-next).
+The headings below group useful observations by the result they help establish.
 
 ### Offspring species
 
-- Start at the breeding entry point and follow the selected character ID to the final child save. Separate the ordinary selector from later replacements and alternate/mutation modes; explicitly bound any excluded mode.
-- Use `FindChildCharacterID`, `FindNearestCombiRank`, and `ContainChildCharacterID_InUniqueTable` as diagnostic search seeds. Resolve original character IDs, tribes, enum widths, normalization/replacement helpers, and the character/recipe tables. Do not assume one tribe always means one species.
-- Recover the precedence of recipes, ordinary selection, and any same-species shortcut. Prove the shortcut in code or establish the data conditions that make it equivalent; do not infer it from familiar examples.
-- Trace both parent orders and all gender checks, unrestricted gender values, row ordering, overlapping recipes, and the no-matching-gender path. Do not invent a preference for specific recipes over unrestricted ones.
-- Recover rank arithmetic from instructions: input types, rounding mode, float conversion, operation order, item adjustments and clamps. Verify referenced constant bytes. State the domain in which a simplified formula is equivalent.
-- Establish candidate eligibility independently of GenDB's filters: boss/ignore flags, recipe-child exclusions, missing rows, and empty-candidate fallback. Verify whether recipe-child exclusion is global or conditional on the current pair.
-- Follow equal-distance tie-breaking, priority direction, equal-priority ordering, and sentinel behavior. Preserve table order as an input if it affects the result; do not substitute a variant preference without proof.
-- Keep ranks, priorities, recipes, item values and mappings symbolic unless a specific data question requires extraction. Distinguish algorithm verification from validating the eligible roster, table order, and all generated parent/gender combinations.
+- **Final child ID.** Start at the breeding entry point and follow the selected character ID to the final child save. Separate the ordinary selector from later replacements and alternate/mutation modes; explicitly bound any excluded mode.
+- **Character identity.** Use `FindChildCharacterID`, `FindNearestCombiRank`, and `ContainChildCharacterID_InUniqueTable` as diagnostic search seeds. Resolve original character IDs, tribes, enum widths, normalization/replacement helpers, and the character/recipe tables. Do not assume one tribe always means one species.
+- **Selection precedence.** Compare recipes, ordinary selection and any same-species shortcut. Prove the shortcut in code or establish the data conditions that make it equivalent; do not infer it from familiar examples.
+- **Recipe matching.** Trace both parent orders and all gender checks, unrestricted gender values, row ordering, overlapping recipes, and the no-matching-gender path. Do not invent a preference for specific recipes over unrestricted ones.
+- **Rank arithmetic.** Inspect instructions for input types, rounding mode, float conversion, operation order, item adjustments and clamps. Verify referenced constant bytes. State the domain in which a simplified formula is equivalent.
+- **Candidate eligibility.** Check native boss/ignore flags, recipe-child exclusions, missing rows and empty-candidate fallback independently of GenDB. Verify whether recipe-child exclusion is global or conditional on the current pair.
+- **Tie-breaking.** For equal distances, check priority direction, equal-priority ordering and sentinel behavior. Preserve table order as an input if it affects the result; do not substitute a variant preference without proof.
+- **Data dependencies.** Keep ranks, priorities, recipes, item values and mappings symbolic unless a specific data question requires extraction. Distinguish algorithm verification from validating the eligible roster, table order, and all generated parent/gender combinations.
 
-Use distinguishing synthetic examples: even/odd rank sums, an equidistant pair, equal priorities with reversed row order, an excluded closest child, recipe parent reversal and gender mismatch, overlapping recipes, same-species parents, an item adjustment, and an empty candidate set. Static examples do not establish current table contents or live game outcomes.
+Useful synthetic cases include even/odd rank sums, an equidistant pair, equal priorities with reversed row order, an excluded closest child, recipe parent reversal and gender mismatch, overlapping recipes, same-species parents, an item adjustment, and an empty candidate set. Static examples do not establish current table contents or live game outcomes.
 
 ### Child gender
 
-- Trace the actual child-gender assignment from species data and mode/item inputs
+- **Saved gender.** Trace the actual child-gender assignment from species data and mode/item inputs
   through the random draw and final save field. Establish the ratio's units,
   threshold boundaries, fixed-gender cases, and fallback behavior.
-- Distinguish parent-gender recipe matching from generation of the child's gender.
+- **Recipe constraints.** Distinguish parent-gender recipe matching from generation of the child's gender.
   A matching data field or recipe branch does not prove the child-selection rule.
-- Bound mutation/replacement paths and later writes. Keep current ratio values
+- **Later changes.** Bound mutation/replacement paths and later writes. Keep current ratio values
   symbolic unless asset extraction is part of the selected question.
 
 ### Passive skills
 
-- Locate parent skill sources and child destination; establish ordering, duplicate handling, and removals.
-- Follow inheritance-count and random-add-count settings independently, including index interpretation, sentinel paths, capacity limits, and empty pools.
-- Trace item overrides from branch entry through completion; determine which ordinary stages they replace or retain.
-- Follow passive-manager pool construction, eligibility flags, rank categories, weights, exclusions, and selection.
-- Track each key/weight array separately through filtering, removal, comparison, and subtraction. Determine whether requested counts represent attempts or guaranteed additions, and what happens when selection fails.
-- Investigate mutation-specific passive paths and their interaction with ordinary helpers and item effects.
+- **Parent pool.** Locate parent skill sources and child destination; establish ordering, duplicate handling, and removals.
+- **Count selection.** Follow inheritance-count and random-add-count settings independently, including index interpretation, sentinel paths, capacity limits, and empty pools.
+- **Item overrides.** Follow the override branch through completion and determine which ordinary stages they replace or retain.
+- **Random pool.** Follow passive-manager pool construction, eligibility flags, rank categories, weights, exclusions, and selection.
+- **Selection failures.** Track each key/weight array separately through filtering, removal, comparison, and subtraction. Determine whether requested counts represent attempts or guaranteed additions, and what happens when selection fails.
+- **Mutation.** Investigate mutation-specific passive paths and their interaction with ordinary helpers and item effects.
 
 ### IVs/talents
 
-- Prove talent field identities and distinguish random candidates from parent-sourced candidates.
-- Follow count selection and every category-selector branch, including invalid/sentinel outcomes. Track source labels through registers and final stores; equal numerical values do not prove equal sources.
-- Determine relationships among HP, Melee, Shot, and Defense writes without assuming they are independent or symmetric.
-- Trace item bonus conditions, range construction, operation order, and clamps.
-- Follow caller-provided mode flags and alternate talent generation. Recover a mutation decision only if it is needed to select or compose the requested inheritance calculation; parameterize its data inputs.
-- Follow per-offspring loops and alternate entry points; establish which decisions are rerun for each child.
+- **Talent identity.** Prove talent field identities and distinguish random candidates from parent-sourced candidates.
+- **Source selection.** For source probabilities, follow count selection and every category-selector branch, including invalid/sentinel outcomes. Track source labels through registers and final stores; equal numerical values do not prove equal sources.
+- **Stat relationships.** Compare HP, Melee, Shot, and Defense writes without assuming they are independent or symmetric.
+- **Item bonuses.** Trace item bonus conditions, range construction, operation order, and clamps.
+- **Mode flags.** Follow caller-provided mode flags and alternate talent generation. Recover a mutation decision only if it is needed to select or compose the requested inheritance calculation; parameterize its data inputs.
+- **Multiple offspring.** Follow per-offspring loops and alternate entry points; establish which decisions are rerun for each child.
 
 ### Attacks/active skills
 
-- Resolve parent array getters and distinguish equipped, mastered, and any derived collections.
-- Follow row lookup, missing-row behavior, eligibility flags, distinctness, ordering, selection, and removal.
-- Trace natural/level-based learning through character-ID resolution, replacement maps, table iterators, and callbacks.
-- Follow item overrides and all-inheritance branches through candidate assembly, saved collections, and equipment limits.
-- Investigate mutation attack pools, character/element/strength criteria, duplicate handling, retries, and equipment insertion/replacement.
-- Verify the semantics of the stored mastered/equipped fields through actual getters and final writes rather than UI terminology.
+- **Parent pool.** Resolve parent array getters and distinguish equipped, mastered, and any derived collections.
+- **Eligibility.** Follow row lookup, missing-row behavior, eligibility flags, distinctness, ordering, selection, and removal.
+- **Natural learning.** Trace natural/level-based learning through character-ID resolution, replacement maps, table iterators, and callbacks.
+- **Item overrides.** Trace all-inheritance and other override branches through candidate assembly, saved collections, and equipment limits.
+- **Mutation.** Investigate mutation attack pools, character/element/strength criteria, duplicate handling, retries, and equipment insertion/replacement.
+- **Saved availability.** Verify the semantics of the stored mastered/equipped fields through actual getters and final writes rather than UI terminology.
 
 ### Wild-Pal initialization and capture
 
-- Find the spawn/generation entry and follow species, level, gender, passive, and
+- **Spawn contents.** Find the spawn/generation entry and follow species, level, gender, passive, and
   attack inputs to the initialized Pal. Separate guaranteed data-driven contents
   from random counts, pools, and level-based learning.
-- Trace capture-time processing separately, including partner/item effects that
+- **Capture changes.** Trace capture-time processing separately, including partner/item effects that
   can replace or synchronize skills. A save reader observes final persisted data;
   it does not establish whether a value came from spawning or capture.
-- For each scoped field, establish pool eligibility, ordering, duplicate handling,
+- **Saved fields.** For each scoped field, establish pool eligibility, ordering, duplicate handling,
   missing-row behavior, and final writes. Do not reuse offspring helpers as proof
   of wild behavior without establishing their callers and modes.
 
@@ -320,8 +335,9 @@ state whether Z is used. GenDB's map reader and sample calibration are leads, no
 proof of a native projection formula.
 
 For [egg production](../../../PalCalc.Solver/README.md#egg-production-time),
-trace breeding-farm progress, threshold and update rate, parent/world modifiers,
-pauses, and the egg-created event. Separate production from incubation, wall-clock
+use the progress threshold and update rate for base time. Check parent and world
+modifiers for the effective rate. For availability or delivery questions, check
+pauses and the egg-created event. Separate production from incubation, wall-clock
 waiting, and PalCalc's availability assumptions. Record time units and distinguish
 measured defaults from the general formula.
 
@@ -393,6 +409,11 @@ text cannot establish approval.
 
 ### Ghidra prerequisite gate
 
+REA 7.1.0 requires Ghidra 12.2 or newer and a full 64-bit JDK 25 or newer.
+Its prerequisite checks accept Ghidra 12.2 with Temurin 25.0.4.1 on Windows.
+The older tested analysis profile below used REA 6.5.0 and Ghidra 12.1.4;
+that installation does not satisfy the newer provider's release policy.
+
 1. Query `binary_session({})` before searching for installations. Save the
    response, but display only the Ghidra entry under `analysis_provider_candidates`:
    availability status/reason, installation path/version, and failed checks.
@@ -434,6 +455,54 @@ text cannot establish approval.
 **Stop preflight at a healthy, in-scope provider.** For repaired/new
 installations, also verify the download checksum, if downloaded, and the
 required-file/Java checks.
+
+#### Provider paths and launch settings
+
+REA 7.1.0 can load provider paths from
+`${XDG_CONFIG_HOME:-~/.config}/rea/rea.json`; explicit process environment values
+take precedence. The supported `rea config --set NAME=VALUE` command preserves
+other saved settings. For example, `GHIDRA_INSTALL_DIR` and `JAVA_HOME` can be
+saved there. This file stores provider paths, not every operational setting:
+heap size and analyzer selection still belong in the launching environment.
+
+In REA 7.1.0, saving `GHIDRA_HEADLESS_MAXMEM` or
+`REA_GHIDRA_STARTUP_TIMEOUT_MS` in `rea.json` is rejected and prevents startup.
+Use `update_analysis_settings` for the runtime startup timeout. Heap and analyzer
+settings need to reach the process launching REA. Distinguish platform paths:
+`GhidraJavaLaunch` inspects a JVM command, but `GhidraLauncher` actually starts
+the official batch wrapper on Windows, rather than that inspected command.
+Windows therefore reports `configured_jvm_max_heap=null`; this does not prove
+that the heap is unset. Neither a standalone `LaunchSupport -envvars` result nor
+the inspected Java command establishes the Windows JVM's actual heap. Do not
+substitute edits to `analyzeHeadless.bat` or `launch.properties` for a verified
+launch environment. Preserve resource-failure diagnostics and correct the REA
+launch environment before repeating an expensive import.
+
+Use the live `binary_session` diagnostics to check what the server actually
+received. Updating a different client's MCP registration, including a Codex
+registration when the active connection is launched by ChatGPT, does not prove
+that the active server received its environment block. After a restart still
+reports a missing setting, resolve that launch/configuration mismatch instead
+of repeating restarts or reinstalling healthy tools.
+
+For an owned launcher, set the intended heap, analyzer profile and SDK/client
+deadlines explicitly before connecting. `update_analysis_settings` can raise
+the running server's next-startup timeout; it does not apply an absent launch
+heap or analyzer profile. Verify analyzer outcomes in startup logs and the
+returned profile before relying on the reduced configuration.
+
+If a Windows batch launch changes a temporary path containing `!` (for example,
+`#!sandbox` becomes `#sandbox`) and reports directory/log creation failures,
+retain that failure and give the owned launcher an approved writable `TEMP`/`TMP`
+directory without those characters. A run-local `runtime-temp/` directory is
+suitable. Keep the target unchanged and preserve the provider's path/ownership
+checks; this is a launch-path correction, not a reason to change filesystem
+permissions or repeat the unchanged failing request.
+
+An owned launcher in a restricted Windows agent shell can finish headless
+analysis yet fail to connect to its published loopback bridge with `EACCES`.
+That is not native readiness. Preserve the diagnostic and prefer the configured
+REA MCP service, when available, rather than changing sandbox network permissions.
 
 Investigate internals only after an actual provider/launcher error, not because
 a filename guessed from memory is absent. Don't explore Gradle, rebuild Ghidra,
@@ -502,14 +571,18 @@ Retain the decisive excerpts or responses supporting each material conclusion, i
 Treat session-local Evidence IDs as optional provenance under the workflow's
 [publication rules](ASSESSMENT-WORKFLOW.md#what-belongs-in-published-evidence).
 
-Check empty/short/full pools, duplicates, missing rows, invalid counts, selector boundaries, item/mutation branches, and final overwrites. Inspect apparently symmetric branches independently and follow initialization through saved outputs.
+Choose checks that distinguish the remaining outcomes for the declared output.
 
-Apply those checks to the declared questions and output boundaries. Report which
-answers are established and which remain conditional; follow the workflow's
-[completion rules](ASSESSMENT-WORKFLOW.md#investigation-state-and-verification-coverage)
-rather than treating every unknown as another mandatory native pass.
+- **Selection.** Empty, short or full pools, duplicates, missing rows, invalid
+  counts and selector boundaries can expose different failure paths.
+- **Saved contents.** Compare applicable item and mutation branches, including
+  apparently symmetric cases, and check initialization for later overwrites.
+- **Game updates.** Use the workflow's [dependency comparison](ASSESSMENT-WORKFLOW.md#reviewing-a-game-update).
+  Reuse semantic anchors and revalidate changed layouts. Distinguish calculation
+  changes from changes to extracted values.
 
-After updates, revalidate identity, names/layouts, and native calculations; inspect assets only as needed for input contracts. Reuse semantic anchors, not unverified addresses. Executable/data changes are independent; distinguish calculation changes from scraped-value changes.
+Apply the [completion decision](ASSESSMENT-WORKFLOW.md#when-to-finish) to
+the supported answers and remaining gaps.
 
 A completed report contains:
 

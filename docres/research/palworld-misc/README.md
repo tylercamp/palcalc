@@ -59,10 +59,8 @@ and provenance; an implementation formula is not proof of the game's formula.
 
 ## Adding another topic
 
-Core mechanics affect the accuracy or completeness of calculations relevant to
-the breeding solver. Add them to the required mechanics checklist in the research
-hub. Supporting mechanics cover the remaining game behavior documented by the
-project. Add them to the supporting mechanics checklist.
+Use the workflow's [topic classification](../palworld-breeding/ASSESSMENT-WORKFLOW.md#scope-and-version-identity)
+to add the topic to the required or supporting checklist in the research hub.
 
 Use the [breeding research introduction](../palworld-breeding/README.md) and
 [assessment workflow](../palworld-breeding/ASSESSMENT-WORKFLOW.md). Keep the same
