@@ -83,6 +83,44 @@ public class ResultPostProcessorTests
     }
 
     [TestMethod]
+    public void ApplySurgery_CountsRequiredAndOptionalPassivesWithinBudget()
+    {
+        var passives = SolverTestScenario.DB.SurgeryPassiveSkills
+            .Where(passive => passive.SurgeryCost > 0)
+            .Take(2)
+            .ToArray();
+        var required = passives[0];
+        var optional = passives[1];
+        var budget = required.SurgeryCost + optional.SurgeryCost;
+        var owned = SolverTestScenario.Owned("Wixen Noct", PalGender.FEMALE);
+        var target = new PalSpecifier
+        {
+            Pal = owned.Pal,
+            RequiredPassives = [required],
+            OptionalPassives = [optional],
+        };
+        var settings = SolverTestScenario.Solver(
+            [owned],
+            maxBreedingSteps: 0,
+            maxSurgeryCost: budget,
+            allowedSurgeryPassives: passives
+        ).Settings;
+        var controller = Controller();
+        var policy = Policy(controller);
+        var input = new OwnedPalReference(owned, [], new IV_Set(), AttackProfile.Inactive);
+        var frontier = new SearchFrontier(target, [input], 1, controller, policy);
+        var processor = new ResultPostProcessor(target, settings, controller, null, policy);
+
+        processor.ApplySurgery(frontier, extraResults: null);
+
+        var surgery = frontier.TerminalResults.Results
+            .OfType<SurgeryTablePalReference>()
+            .Single(reference => reference.EffectivePassives.Contains(optional));
+        CollectionAssert.AreEquivalent(passives, surgery.EffectivePassives);
+        Assert.AreEqual(budget, surgery.TotalCost);
+    }
+
+    [TestMethod]
     public void ApplySurgery_UsesFinalistsDiscardedFromTheSearchFrontier()
     {
         var surgeryPassive = SolverTestScenario.DB.SurgeryPassiveSkills.First();

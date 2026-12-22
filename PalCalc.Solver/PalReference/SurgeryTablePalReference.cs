@@ -95,19 +95,10 @@ namespace PalCalc.Solver.PalReference
             }
 
             Gender = input.Gender;
-            TotalCost = input.TotalCost;
             TotalRequiredLevels = input.TotalRequiredLevels;
 
-            // replace-passive operations are only valid when the pal's passive slots are all occupied
-#if DEBUG && DEBUG_CHECKS
-            if (
-                Operations.OfType<ReplacePassiveSurgeryOperation>().Count() > 0 &&
-                input.ActualPassives.Count + (
-                    Operations.OfType<AddPassiveSurgeryOperation>().Count() + Operations.OfType<ReplacePassiveSurgeryOperation>().Count()
-                ) <= GameConstants.MaxTotalPassives
-            )
-                Debugger.Break();
-#endif
+            // We're replaying all operations, so start with the original pal's cost.
+            TotalCost = Input.TotalCost;
 
             foreach (var op in Operations)
             {
@@ -118,9 +109,9 @@ namespace PalCalc.Solver.PalReference
                     case AddPassiveSurgeryOperation apso:
 #if DEBUG && DEBUG_CHECKS
                         // we shouldn't be adding passives which already exist on the pal
-                        if (input.ActualPassives.Contains(apso.AddedPassive)) Debugger.Break();
+                        if (ActualPassives.Contains(apso.AddedPassive)) Debugger.Break();
                         // we can't add more passives if the pal's already at the limit
-                        if (input.ActualPassives.Count == GameConstants.MaxTotalPassives) Debugger.Break();
+                        if (ActualPassives.Count == GameConstants.MaxTotalPassives) Debugger.Break();
 #endif
 
                         EffectivePassives.Add(apso.AddedPassive);
@@ -138,7 +129,10 @@ namespace PalCalc.Solver.PalReference
 
 #if DEBUG && DEBUG_CHECKS
                         // we shouldn't be adding passives which already exist on the pal
-                        if (input.ActualPassives.Contains(rpso.AddedPassive)) Debugger.Break();
+                        if (ActualPassives.Contains(rpso.AddedPassive)) Debugger.Break();
+
+                        // replace-passive operations are only valid when the pal's passive slots are all occupied
+                        if (ActualPassives.Count != GameConstants.MaxTotalPassives) Debugger.Break();
 
                         if (removedEffectiveIdx < 0) Debugger.Break();
                         if (removedActualIdx < 0) Debugger.Break();
