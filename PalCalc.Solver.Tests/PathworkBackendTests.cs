@@ -1,0 +1,203 @@
+using PalCalc.Model;
+using PalCalc.Solver.PalReference;
+using PalCalc.Solver.Processing;
+using PalCalc.Solver.ResultPruning;
+using PalCalc.Solver.Rust;
+
+namespace PalCalc.Solver.Tests;
+
+[TestClass]
+[DoNotParallelize]
+public sealed class PathworkBackendTests
+{
+    private static PalDB DB => SolverTestScenario.DB;
+
+    private static BreedingSolver NativeSolver()
+    {
+        var path = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable);
+        if (string.IsNullOrWhiteSpace(path))
+            Assert.Inconclusive("Set PALCALC_PATHWORK_DLL to an ABI-compatible Pathwork DLL to exercise native integration.");
+        return new BreedingSolver(BreedingSolverBackend.Pathwork, path);
+    }
+
+    private static BreedingSolverRequest Request(string pal, IEnumerable<PalInstance> owned,
+        List<PassiveSkill>? requiredPassives = null, List<ActiveSkill>? requiredAttacks = null,
+        string? wildParent = null, bool surgery = false, ResultPruningPolicy? pruning = null)
+    {
+        var target = new PalSpecifier
+        {
+            Pal = pal.ToPal(DB),
+            RequiredPassives = requiredPassives ?? [],
+            RequiredAttacks = requiredAttacks ?? [],
+        };
+        return new BreedingSolverRequest(target, new BreedingSolverSettings(
+            db: DB,
+            breedingDB: PalBreedingDB.LoadEmbedded(DB),
+            gameSettings: new GameSettings(),
+            ownedPals: owned,
+            resultPruning: pruning ?? ResultPruningPolicy.Default,
+            maxBreedingSteps: 1,
+            maxSolverIterations: 1,
+            maxWildPals: wildParent is not null ? 1 : 0,
+            allowedWildPals: wildParent is not null ? [wildParent.ToPal(DB)] : [],
+            bannedBredPals: [],
+            maxInputIrrelevantPassives: 4,
+            maxBredIrrelevantPassives: 0,
+            maxEffort: TimeSpan.FromDays(7),
+            maxThreads: 1,
+            maxSurgeryCost: surgery ? 100_000 : 0,
+            allowedSurgeryPassives: surgery ? target.RequiredPassives : [],
+            skipSurgeryPassivesDuringSearch: false,
+            useGenderReversers: false,
+            specialCakePolicy: SpecialCakePolicy.Never,
+            trainPals: false));
+    }
+
+    [TestMethod]
+    public void ManagedDefaultDoesNotRequireNativeLibrary()
+    {
+        var request = Request("Anubis", [SolverTestScenario.Owned("Anubis", PalGender.FEMALE)]);
+        var managed = new BreedingSolver();
+        Assert.AreEqual(BreedingSolverBackend.Managed, managed.Backend);
+        Assert.IsNotNull(managed.Solve(request, new SolverStateController()).Results.Single());
+
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "palcalc_solver.dll");
+        var native = new BreedingSolver(BreedingSolverBackend.Pathwork, missing);
+        var error = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
+        StringAssert.Contains(error.Message, "not found");
+        Assert.AreEqual(BreedingSolverBackend.Managed, new BreedingSolver().Backend);
+        Assert.ThrowsException<ArgumentException>(() => new BreedingSolver(BreedingSolverBackend.Pathwork));
+    }
+
+    [TestMethod]
+    public void ExplicitEnvironmentSelectionAndOwnedResult()
+    {
+        _ = NativeSolver();
+        var native = BreedingSolver.FromEnvironment();
+        Assert.AreEqual(BreedingSolverBackend.Pathwork, native.Backend);
+        var swift = "Swift".ToStandardPassive(DB);
+        var owned = SolverTestScenario.Owned("Anubis", PalGender.FEMALE, [swift], ivHp: 97);
+        var request = Request("Anubis", [owned], [swift]);
+        var statuses = new List<SolverStatus>();
+        native.StatusUpdated += statuses.Add;
+        var result = native.Solve(request, new SolverStateController());
+        Assert.IsFalse(result.IsCanceled);
+        var rebuilt = result.Results.OfType<OwnedPalReference>().Single();
+        Assert.AreSame(owned, rebuilt.UnderlyingInstance);
+        Assert.AreEqual(97, rebuilt.IVs.HP.Min);
+        Assert.AreEqual(TimeSpan.Zero, rebuilt.BreedingEffort);
+        Assert.IsTrue(request.Target.IsSatisfiedBy(rebuilt));
+        Assert.AreEqual(SolverPhase.Initializing, statuses.First().CurrentPhase);
+        Assert.AreEqual(SolverPhase.Finished, statuses.Last().CurrentPhase);
+    }
+
+    [TestMethod]
+    public void BreedingAndAttackLoadoutReconstructThroughPublicEntryPoint()
+    {
+        var native = NativeSolver();
+        var child = "Wixen Noct".ToPal(DB);
+        var innate = child.Level1ActiveSkills(DB).ToList();
+        var attack = DB.ActiveSkills.First(a => a.CanInherit && !innate.Contains(a));
+        var noop = DB.ActiveSkills.First(a => !a.CanInherit && !innate.Contains(a));
+        var male = SolverTestScenario.Owned("Katress", PalGender.MALE);
+        var female = SolverTestScenario.Owned("Wixen", PalGender.FEMALE);
+        male.ActiveSkills = [attack];
+        female.ActiveSkills = [noop];
+        var request = Request(child.Name, [male, female], requiredAttacks: [attack]);
+        var result = native.Solve(request, new SolverStateController());
+        var rebuilt = result.Results.OfType<BredPalReference>().First();
+        Assert.IsTrue(request.Target.IsSatisfiedBy(rebuilt));
+        Assert.IsNotNull(rebuilt.MaterializedAttackInheritance);
+        CollectionAssert.Contains(rebuilt.MaterializedAttackInheritance.ChildLearnedAttacks.ToList(), attack);
+        var managed = new BreedingSolver().Solve(request, new SolverStateController()).Results;
+        Assert.AreEqual(managed.Min(r => r.BreedingEffort), result.Results.Min(r => r.BreedingEffort));
+    }
+
+    [TestMethod]
+    public void WildAndSurgeryReconstruct()
+    {
+        var native = NativeSolver();
+        var wild = Request("Wixen Noct", [SolverTestScenario.Owned("Katress", PalGender.MALE)], wildParent: "Wixen");
+        var wildResult = native.Solve(wild, new SolverStateController()).Results;
+        Assert.IsTrue(wildResult.OfType<BredPalReference>().Any(r => r.Parent1 is WildPalReference || r.Parent2 is WildPalReference));
+        Assert.IsTrue(wildResult.All(wild.Target.IsSatisfiedBy));
+        var swift = "Swift".ToStandardPassive(DB);
+        var surgery = Request("Anubis", [SolverTestScenario.Owned("Anubis", PalGender.MALE)], [swift], surgery: true);
+        var surgicalResult = native.Solve(surgery, new SolverStateController()).Results;
+        Assert.IsTrue(surgicalResult.Any(r => r is SurgeryTablePalReference));
+        Assert.IsTrue(surgicalResult.All(surgery.Target.IsSatisfiedBy));
+        Assert.IsTrue(surgicalResult.All(r => r.TotalCost == swift.SurgeryCost));
+    }
+
+    [TestMethod]
+    public void PauseResumeAndCancellationThroughPublicEntryPoint()
+    {
+        var native = NativeSolver();
+        var request = Request("Anubis", [SolverTestScenario.Owned("Anubis", PalGender.MALE)]);
+        using var cts = new CancellationTokenSource();
+        using var paused = new ManualResetEventSlim();
+        var controller = new SolverStateController(cts.Token);
+        controller.Pause();
+        native.StatusUpdated += status => { if (status.IsPaused) paused.Set(); };
+        var task = Task.Run(() => native.Solve(request, controller));
+        try
+        {
+            Assert.IsTrue(paused.Wait(TimeSpan.FromSeconds(20)), "Native callback did not report pause.");
+            Assert.IsFalse(task.IsCompleted, "Native search completed while paused.");
+            controller.Resume();
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(20)));
+            Assert.IsFalse(task.Result.IsCanceled);
+        }
+        finally { cts.Cancel(); controller.Resume(); }
+
+        paused.Reset();
+        using var cancel = new CancellationTokenSource();
+        var secondController = new SolverStateController(cancel.Token);
+        secondController.Pause();
+        var secondTask = Task.Run(() => native.Solve(request, secondController));
+        try
+        {
+            Assert.IsTrue(paused.Wait(TimeSpan.FromSeconds(20)));
+            cancel.Cancel();
+            Assert.IsTrue(secondTask.Wait(TimeSpan.FromSeconds(20)));
+            Assert.IsTrue(secondTask.Result.IsCanceled);
+            Assert.AreEqual(0, secondTask.Result.Results.Count);
+        }
+        finally { cancel.Cancel(); secondController.Resume(); }
+    }
+
+    [TestMethod]
+    public void CallbackExceptionDoesNotPoisonSubsequentSolve()
+    {
+        var native = NativeSolver();
+        var request = Request("Anubis", [SolverTestScenario.Owned("Anubis", PalGender.MALE)]);
+        native.StatusUpdated += _ => throw new InvalidOperationException("callback failed");
+        var error = Assert.ThrowsException<InvalidOperationException>(() => native.Solve(request, new SolverStateController()));
+        Assert.AreEqual("callback failed", error.Message);
+        Assert.AreEqual(1, NativeSolver().Solve(request, new SolverStateController()).Results.Count);
+    }
+
+    [TestMethod]
+    public void UnsupportedCustomPruningIsNotSilentlyIgnored()
+    {
+        var native = new BreedingSolver(BreedingSolverBackend.Pathwork, "not-loaded.dll");
+        var request = Request("Anubis", [], pruning: new ResultPruningPolicy(_ => []));
+        var error = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
+        StringAssert.Contains(error.Message, "custom result-pruning");
+    }
+
+    [TestMethod]
+    public void NativeHandleReleaseAndUtf8ErrorEnvelope()
+    {
+        _ = NativeSolver();
+        RustSolverLibrary.Configure(Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable)!);
+        Assert.IsFalse(RustSolverLibrary.EchoJson("{invalid").IsSuccess);
+        Assert.IsTrue(RustSolverLibrary.EchoJson("{\"name\":\"アヌビス\"}").IsSuccess);
+        using var data = RustGameData.Load(DB, PalBreedingDB.LoadEmbedded(DB));
+        var handle = data.Handle;
+        Assert.IsTrue(handle > 0);
+        data.Dispose();
+        Assert.AreEqual(0UL, data.Handle);
+        Assert.IsFalse(RustSolverLibrary.UnloadGameData(handle));
+    }
+}

@@ -4,6 +4,7 @@ using PalCalc.Solver;
 using PalCalc.Solver.PalReference;
 using PalCalc.Solver.Processing;
 using PalCalc.Solver.ResultPruning;
+using PalCalc.Solver.Rust;
 using PalCalc.Solver.Utils;
 using PalCalc.UI.Localization;
 using PalCalc.UI.ViewModel.Mapped;
@@ -33,7 +34,7 @@ namespace PalCalc.UI.ViewModel.Solver
         // (dispatcher.HasShutdownStarted checks added in case a job fails, causes UI shutdown, and remaining
         // jobs continue due to Dispose but throw more errors due to UI env. shutdown)
         private Dispatcher dispatcher;
-        private BreedingSolver solver = new();
+        private BreedingSolver solver = BreedingSolver.FromEnvironment();
         private BreedingSolverRequest solverRequest;
         private CancellationTokenSource tokenSource;
         private SolverStateController solverController;
@@ -229,6 +230,23 @@ namespace PalCalc.UI.ViewModel.Solver
                     JobStopped?.Invoke(this);
 
                     CurrentState = SolverState.Idle;
+                });
+            }
+            catch (RustSolverException e)
+            {
+                logger.Warning(e, "Pathwork solver operation failed");
+                if (dispatcher.HasShutdownStarted) return;
+                dispatcher.BeginInvoke(() =>
+                {
+                    SolverStatusMessage = null;
+                    JobCancelled?.Invoke(this);
+                    JobStopped?.Invoke(this);
+                    CurrentState = SolverState.Idle;
+                    // Do not silently rerun with different mechanics or crash the app
+                    // when the explicitly selected native backend cannot handle a request.
+                    System.Windows.MessageBox.Show(
+                        e.Message + "\n\nTo use the managed solver, restart PalCalc without PALCALC_PATHWORK_DLL.",
+                        "Pathwork", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                 });
             }
             catch (Exception e)
