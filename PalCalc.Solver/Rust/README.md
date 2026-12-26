@@ -8,37 +8,51 @@ fetched, built, or required by PalCalc's build.
 ## Using a compatible DLL
 
 Supply a trusted, separately built Windows x64 Pathwork solver DLL exposing
-the C ABI documented in PROTOCOL.md (ABI 1). Set the full absolute path in the
-process environment before launching PalCalc, for example in PowerShell:
+the C ABI documented in PROTOCOL.md (ABI 1). In the solver settings panel:
 
-    $env:PALCALC_PATHWORK_DLL = 'C:\path\to\palcalc_solver.dll'
-    & 'C:\path\to\PalCalc.exe'
+- Choose **Classic (C#)** or **Pathwork (Rust)**. Classic remains the default
+  for old installations and does not load any DLL.
+- Browse for a trusted absolute DLL path and validate it. The version, ABI,
+  and bundle/legacy bridge capability are shown. A different DLL requires a
+  restart once a native search has actually loaded a library.
+- Select Legacy-compatible or Improved inheritance accuracy. Advanced options
+  expose corrected IVs and passives individually (Custom if mixed).
+  Adaptive and player interaction costs are visibly disabled because PalCalc
+  does not yet present the conditional plans. Unsupported options prevent a
+  native run, rather than being silently ignored.
 
-To restore the managed backend, launch without this environment variable.
-This enables native solving for actual breeding jobs; the XAML designer's
-sample result, other unrelated tools, and direct parameterless .NET solver
-constructors remain managed. There is no automatic retry with the other
-backend when a native search fails: an explicit failure is preferable to
-silently returning results from a different solver. A missing or incompatible
-DLL fails with a readable error. Restart PalCalc to select another DLL.
+The choice and the DLL path persist in machine-local application settings.
+Each queued job captures its own backend and flags. Old result snapshots do
+not claim a backend; new result snapshots record the selected backend and
+accuracy without saving the DLL path. The optional fields are backward
+readable without a storage version bump.
 
-.NET callers can choose explicitly:
+Modern DLLs expose an optional bundled-data entry point; the bridge checks
+version and exact fingerprint of PalCalc's embedded DB/breeding resources,
+maps native ordered internal identities, and rejects mismatched bundles.
+It does not send the full breeding database on each solve. Old ABI 1 DLLs
+without this capability retain the original data-upload path and only support
+the accuracy modes advertised by the DLL. PALCALC_PATHWORK_DLL can suggest
+a path to the UI, but no longer implicitly selects the backend. Direct .NET
+callers may still use:
 
-    var solver = new BreedingSolver(BreedingSolverBackend.Pathwork, absoluteDllPath);
+    var solver = new BreedingSolver(BreedingSolverBackend.Pathwork, absoluteDllPath,
+        PathworkAccuracyOptions.Improved);
     var result = solver.Solve(request, controller);
 
-Use the existing constructor for managed, or BreedingSolver.FromEnvironment()
-to honor the application's opt-in variable.
+The parameterless constructor is managed; FromEnvironment() remains an
+explicit opt-in helper for non-UI callers and native tests. There is no
+automatic retry with a different backend after an error.
 
 ## Scope
 
-- The DLL uses the ordinary fixed-plan protocol, not all experimental native
-  mechanics or adaptive-policy features.
-- Supplies the current PalDB's raw inheritance weights and breeding database
-  on each invocation; a mutable custom database cannot leave a stale cached
-  native handle. Native data construction overhead is included in a full
-  .NET call. Rejects contradictory raw versus derived mechanics tables and
-  unsupported custom managed pruning delegates.
+- The DLL uses ordinary fixed-plan results; the additive accuracy selection
+  enables the verified v29 threshold IV and projected passive inheritance
+  models, not adaptive policies or remaining experimental mechanics.
+- New DLLs reuse native-owned immutable tables and ordered identities returned
+  per handle. Custom game databases are not a supported normal-use path.
+  Older DLLs may use the legacy upload path. Both reject unsupported custom
+  managed pruning policies and contradictory raw/derived mechanics.
 - Native results rebuild existing IPalReference trees; managed UI still uses
   its existing result presentation and simplification. Exact result ordering
   or universal speed/parity is not assumed.

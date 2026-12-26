@@ -13,7 +13,7 @@ namespace PalCalc.Solver.Rust;
 /// request, same <see cref="SolverStateController"/> for Pause/Cancel, same progress events.
 /// A request Rust can't read (for example, unknown game data) throws a <see cref="RustSolverException"/>.
 /// </summary>
-public sealed class RustBreedingSolver(string libraryPath)
+public sealed class RustBreedingSolver(string libraryPath, PathworkAccuracyOptions? accuracyOptions = null)
 {
     /// <summary>Raised on the thread that called <see cref="Solve"/>.</summary>
     public event Action<SolverStatus>? StatusUpdated;
@@ -35,11 +35,18 @@ public sealed class RustBreedingSolver(string libraryPath)
         if (!ReferenceEquals(request.Settings.ResultPruning, ResultPruningPolicy.Default))
             throw new RustSolverException("Pathwork does not support custom result-pruning policies. Use the managed solver.");
 
-        RustSolverLibrary.Configure(libraryPath);
-        // Snapshot current game data per run (PalDB is customizable), and free
-        // the native handle on every exit including callback/protocol failure.
-        using var data = RustGameData.Load(request.Settings.DB, request.Settings.BreedingDB);
-        var requestJson = SolveRequestWriter.Write(request, data, StatusUpdateInterval);
+        var library = RustSolverLibrary.Configure(libraryPath);
+        var accuracy = accuracyOptions ?? PathworkAccuracyOptions.Legacy;
+        if (!accuracy.IsSupportedBy(library.AccuracyCapabilities))
+            throw new RustSolverException("The selected Pathwork DLL does not support the requested corrected inheritance options.");
+        // Prefer Pathwork's immutable native-owned bundle; old ABI 1 binaries
+        // retain their original upload path. A bundle mismatch is an explicit
+        // failure, never silently replaced with a different dataset.
+        using var data = library.HasBundledData
+            ? RustGameData.LoadBundled(request.Settings.DB, request.Settings.BreedingDB)
+            : RustGameData.Load(request.Settings.DB, request.Settings.BreedingDB, includeSourceVersion: !accuracy.IsLegacy);
+        var requestJson = SolveRequestWriter.Write(request, data, StatusUpdateInterval,
+            library.AccuracyCapabilities != PathworkAccuracyCapabilities.None ? accuracy : null);
 
         var call = new CallState(this, controller);
         var handle = GCHandle.Alloc(call);

@@ -1307,4 +1307,49 @@ This may give less efficient breeding paths if a surgery passive was already ava
 
 If enabled, Special Cakes will also be considered for passive inheritance, and ensures 4 passives will be added to the child. This can more-than-double the amount of breeding pairs checked by the solver.</value>
   </data>
+  <data name="LC_SOLVER_BACKEND" xml:space="preserve">
+    <value>Solver backend</value>
+  </data>
+  <data name="LC_SOLVER_BACKEND_CLASSIC" xml:space="preserve">
+    <value>Classic (C#)</value>
+  </data>
+  <data name="LC_SOLVER_BACKEND_PATHWORK" xml:space="preserve">
+    <value>Pathwork (Rust)</value>
+  </data>
+  <data name="LC_SOLVER_BACKEND_DLL" xml:space="preserve">
+    <value>Pathwork DLL (trusted local file)</value>
+  </data>
+  <data name="LC_SOLVER_BACKEND_VALIDATE" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_PRESET" xml:space="preserve">
+    <value>Accuracy preset</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_LEGACY" xml:space="preserve">
+    <value>Legacy-compatible</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_IMPROVED" xml:space="preserve">
+    <value>Improved inheritance accuracy</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_ADAPTIVE" xml:space="preserve">
+    <value>Adaptive (not yet available)</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_ADAPTIVE_DESC" xml:space="preserve">
+    <value>Adaptive conditional plans and player interaction costs are not yet exposed in the PalCalc result view.</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_CUSTOM" xml:space="preserve">
+    <value>Custom accuracy options</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_ADVANCED" xml:space="preserve">
+    <value>Advanced accuracy options</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_IVS" xml:space="preserve">
+    <value>Corrected IV inheritance</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_PASSIVES" xml:space="preserve">
+    <value>Corrected passive inheritance</value>
+  </data>
+  <data name="LC_SOLVER_ACCURACY_INTERACTION" xml:space="preserve">
+    <value>Account for player interaction overhead</value>
+  </data>
 </root>

@@ -15,7 +15,7 @@ public static partial class RustSolverLibrary
     private const string LibraryName = "palcalc_solver";
     private static readonly Lock LibraryLock = new();
     private static IntPtr libraryHandle;
-    private static string? libraryPath;
+    private static PathworkLibraryInfo? libraryInfo;
 
     static RustSolverLibrary()
     {
@@ -25,53 +25,127 @@ public static partial class RustSolverLibrary
                 : IntPtr.Zero);
     }
 
-    // The native imports are bound for the life of the process. Refuse to swap
-    // DLLs under live handles or to probe unrelated DLLs on the search path.
-    public static unsafe void Configure(string path)
+    // A validation probe must not bind the process's native imports. Only
+    // Configure pins the selected library; running/queued native jobs keep it.
+    public static PathworkLibraryInfo Inspect(string path)
+    {
+        var fullPath = ValidatePath(path);
+        lock (LibraryLock)
+        {
+            if (libraryInfo != null)
+                return RequireSameLibrary(fullPath);
+
+            var (handle, info) = LoadValidated(fullPath);
+            NativeLibrary.Free(handle);
+            return info;
+        }
+    }
+
+    public static PathworkLibraryInfo Configure(string path)
+    {
+        var fullPath = ValidatePath(path);
+        lock (LibraryLock)
+        {
+            if (libraryInfo != null)
+                return RequireSameLibrary(fullPath);
+            var (handle, info) = LoadValidated(fullPath);
+            libraryHandle = handle;
+            libraryInfo = info;
+            return info;
+        }
+    }
+
+    private static string ValidatePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
             throw new RustSolverException("Pathwork requires the full path to a compatible native DLL.");
-        var fullPath = Path.GetFullPath(path);
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        {
+            throw new RustSolverException($"Invalid Pathwork DLL path: {ex.Message}");
+        }
         if (!File.Exists(fullPath))
             throw new RustSolverException($"The Pathwork DLL was not found at '{fullPath}'. Use the managed backend or supply the correct DLL.");
-        lock (LibraryLock)
+        return fullPath;
+    }
+
+    private static PathworkLibraryInfo RequireSameLibrary(string fullPath)
+    {
+        if (!string.Equals(libraryInfo!.Path, fullPath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new RustSolverException("A different Pathwork DLL is already loaded. Restart PalCalc to select another library.");
+        return libraryInfo;
+    }
+
+    private static unsafe (IntPtr Handle, PathworkLibraryInfo Info) LoadValidated(string fullPath)
+    {
+        IntPtr handle = IntPtr.Zero;
+        try
         {
-            if (libraryHandle != IntPtr.Zero)
-            {
-                if (!string.Equals(libraryPath, fullPath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                    throw new RustSolverException("A different Pathwork DLL is already loaded. Restart PalCalc to select another library.");
-                return;
-            }
+            handle = NativeLibrary.Load(fullPath);
+            if (!NativeLibrary.TryGetExport(handle, "pcs_pathwork_abi_version", out var abi))
+                throw new RustSolverException("This is not a supported Pathwork solver DLL (missing ABI version export).");
+            var abiVersion = ((delegate* unmanaged[Cdecl]<uint>)abi)();
+            if (abiVersion != ExpectedAbi)
+                throw new RustSolverException($"Unsupported Pathwork ABI {abiVersion}; this PalCalc build expects ABI {ExpectedAbi}.");
 
-            IntPtr handle = IntPtr.Zero;
-            try
+            foreach (var export in new[] { "pcs_version", "pcs_load_game_data", "pcs_unload_game_data",
+                "pcs_solve", "pcs_free_string", "pcs_echo_json", "pcs_check_math", "pcs_start_candidates" })
             {
-                handle = NativeLibrary.Load(fullPath);
-                if (!NativeLibrary.TryGetExport(handle, "pcs_pathwork_abi_version", out var abi))
-                    throw new RustSolverException("This is not a supported Pathwork solver DLL (missing ABI version export).");
-                var abiVersion = ((delegate* unmanaged[Cdecl]<uint>)abi)();
-                if (abiVersion != ExpectedAbi)
-                    throw new RustSolverException($"Unsupported Pathwork ABI {abiVersion}; this PalCalc build expects ABI {ExpectedAbi}.");
+                if (!NativeLibrary.TryGetExport(handle, export, out _))
+                    throw new RustSolverException($"The Pathwork DLL is missing required entry point '{export}'.");
+            }
+            var versionExport = NativeLibrary.GetExport(handle, "pcs_version");
+            var version = Marshal.PtrToStringUTF8(((delegate* unmanaged[Cdecl]<IntPtr>)versionExport)()) ?? "";
+            var capabilities = NativeLibrary.TryGetExport(handle, "pcs_pathwork_accuracy_capabilities", out var cap)
+                ? (PathworkAccuracyCapabilities)((delegate* unmanaged[Cdecl]<uint>)cap)()
+                : PathworkAccuracyCapabilities.None;
+            var hasBundle = NativeLibrary.TryGetExport(handle, "pcs_load_bundled_game_data", out var bundle);
+            var (bundleVersion, fingerprint) = hasBundle ? InspectBundle(handle, bundle) : (null, null);
+            var result = (handle, new PathworkLibraryInfo(fullPath, abiVersion, version, capabilities, hasBundle, bundleVersion, fingerprint));
+            handle = IntPtr.Zero;
+            return result;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            throw new RustSolverException($"The Pathwork DLL couldn't be loaded: {ex.Message}");
+        }
+        finally
+        {
+            if (handle != IntPtr.Zero)
+                NativeLibrary.Free(handle);
+        }
+    }
 
-                foreach (var export in new[] { "pcs_version", "pcs_load_game_data", "pcs_unload_game_data",
-                    "pcs_solve", "pcs_free_string", "pcs_echo_json", "pcs_check_math", "pcs_start_candidates" })
-                {
-                    if (!NativeLibrary.TryGetExport(handle, export, out _))
-                        throw new RustSolverException($"The Pathwork DLL is missing required entry point '{export}'.");
-                }
-                libraryPath = fullPath;
-                libraryHandle = handle;
-                handle = IntPtr.Zero;
-            }
-            catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
-            {
-                throw new RustSolverException($"The Pathwork DLL couldn't be loaded: {ex.Message}");
-            }
-            finally
-            {
-                if (handle != IntPtr.Zero)
-                    NativeLibrary.Free(handle);
-            }
+    private static unsafe (string Version, string Fingerprint) InspectBundle(IntPtr library, IntPtr export)
+    {
+        var load = (delegate* unmanaged[Cdecl]<IntPtr>)export;
+        var free = (delegate* unmanaged[Cdecl]<IntPtr, void>)NativeLibrary.GetExport(library, "pcs_free_string");
+        var unload = (delegate* unmanaged[Cdecl]<ulong, int>)NativeLibrary.GetExport(library, "pcs_unload_game_data");
+        var reply = load();
+        if (reply == IntPtr.Zero) throw new RustSolverException("Pathwork did not return its bundled data identity.");
+        ulong dataHandle = 0;
+        try
+        {
+            using var doc = JsonDocument.Parse(Marshal.PtrToStringUTF8(reply) ?? "");
+            if (!doc.RootElement.GetProperty("ok").GetBoolean())
+                throw new RustSolverException(doc.RootElement.GetProperty("error").GetString() ?? "Pathwork could not load its data bundle.");
+            var value = doc.RootElement.GetProperty("value");
+            dataHandle = value.GetProperty("handle").GetUInt64();
+            if (dataHandle == 0) throw new RustSolverException("Pathwork did not return a valid data handle.");
+            return (value.GetProperty("version").GetString() ?? "", value.GetProperty("fingerprint").GetString() ?? "");
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw new RustSolverException($"Pathwork returned an invalid data identity: {ex.Message}");
+        }
+        finally
+        {
+            free(reply);
+            if (dataHandle != 0) unload(dataHandle);
         }
     }
 
@@ -87,6 +161,14 @@ public static partial class RustSolverLibrary
     {
         ArgumentNullException.ThrowIfNull(json);
         return TakeReply(Native.pcs_echo_json(json));
+    }
+
+    /// <summary>Loads the native-owned immutable database and its identity map.</summary>
+    public static unsafe RustReply LoadBundledGameData()
+    {
+        if (libraryHandle == IntPtr.Zero || !NativeLibrary.TryGetExport(libraryHandle, "pcs_load_bundled_game_data", out var export))
+            throw new RustSolverException("The selected Pathwork DLL does not provide a bundled game data snapshot.");
+        return TakeReply(((delegate* unmanaged[Cdecl]<IntPtr>)export)());
     }
 
     /// <summary>

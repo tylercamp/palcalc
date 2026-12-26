@@ -46,6 +46,11 @@ namespace PalCalc.UI.ViewModel.Solver
         )
         {
             SourcePals = sourcePals;
+            BackendSettings.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(BackendSettings.CanRun))
+                    OnPropertyChanged(nameof(CanRunSolver));
+            };
 
             MaxBreedingSteps = 6;
             MaxWildPals = 1;
@@ -198,6 +203,7 @@ namespace PalCalc.UI.ViewModel.Solver
         }
 
         public PalSourceViewModel SourcePals { get; }
+        public SolverBackendSettingsViewModel BackendSettings { get; } = new();
 
         private SolverJobViewModel currentJob;
         public SolverJobViewModel CurrentJob
@@ -268,7 +274,7 @@ namespace PalCalc.UI.ViewModel.Solver
         public ICommand PauseSolverCommand { get; }
         public ICommand ResumeSolverCommand { get; }
 
-        public bool CanRunSolver => CurrentTarget?.IsValid == true && CurrentJob?.IsActive != true;
+        public bool CanRunSolver => CurrentTarget?.IsValid == true && CurrentJob?.IsActive != true && BackendSettings.CanRun;
         public bool CanCancelSolver => CurrentJob?.IsActive == true;
         public bool CanEditSettings => CurrentJob?.IsActive != true;
 
@@ -333,6 +339,7 @@ namespace PalCalc.UI.ViewModel.Solver
         {
             var copy = new SolverControlsViewModel(SourcePals?.Copy(), null, null, null, null);
             copy.CopyFrom(AsModel);
+            copy.BackendSettings.Load(BackendSettings.AsModel, validate: false);
             return copy;
         }
 

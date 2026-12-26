@@ -11,7 +11,7 @@ namespace PalCalc.Solver.Rust;
 /// </summary>
 internal static class SolveRequestWriter
 {
-    public static byte[] Write(BreedingSolverRequest request, RustGameData data, TimeSpan statusInterval)
+    public static byte[] Write(BreedingSolverRequest request, RustGameData data, TimeSpan statusInterval, PathworkAccuracyOptions? accuracy = null)
     {
         var settings = request.Settings;
         // Request.Target is already normalized: no duplicates, optional excludes required.
@@ -22,6 +22,13 @@ internal static class SolveRequestWriter
         {
             json.WriteStartObject();
             json.WriteNumber("gameData", data.Handle);
+            if (accuracy != null)
+            {
+                json.WriteStartObject("accuracy");
+                json.WriteBoolean("correctedIvs", accuracy.CorrectedIVs);
+                json.WriteBoolean("correctedPassives", accuracy.CorrectedPassives);
+                json.WriteEndObject();
+            }
 
             json.WriteStartObject("target");
             json.WriteNumber("pal", data.IndexOf(target.Pal));

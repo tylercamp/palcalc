@@ -163,6 +163,8 @@ namespace PalCalc.UI.ViewModel
                 resumeSolverCommand: ResumeSolverCommand
             );
             SolverControls.CopyFrom(settings.SolverSettings);
+            SolverControls.BackendSettings.Load(settings.BackendSettings);
+            SolverControls.BackendSettings.ConfigurationChanged += BackendSettings_ConfigurationChanged;
             solverControlsPropertyChangedHandler = SolverControls_PropertyChanged;
             SolverControls.PropertyChanged += solverControlsPropertyChangedHandler;
 
@@ -215,6 +217,8 @@ namespace PalCalc.UI.ViewModel
 
             if (SolverControls != null && solverControlsPropertyChangedHandler != null)
                 SolverControls.PropertyChanged -= solverControlsPropertyChangedHandler;
+            if (SolverControls != null)
+                SolverControls.BackendSettings.ConfigurationChanged -= BackendSettings_ConfigurationChanged;
 
             if (passivePresets != null && presetSelectedHandler != null)
                 passivePresets.PresetSelected -= presetSelectedHandler;
@@ -266,6 +270,12 @@ namespace PalCalc.UI.ViewModel
         private void SolverControls_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             settings.SolverSettings = SolverControls.AsModel;
+            Storage.SaveAppSettings(settings);
+        }
+
+        private void BackendSettings_ConfigurationChanged()
+        {
+            settings.BackendSettings = SolverControls.BackendSettings.AsModel;
             Storage.SaveAppSettings(settings);
         }
 
@@ -383,7 +393,8 @@ namespace PalCalc.UI.ViewModel
         private void RunSolver()
         {
             var currentSpec = PalTarget?.CurrentPalSpecifier;
-            if (currentSpec?.ModelObject == null) return;
+            if (currentSpec?.ModelObject == null || !SolverControls.BackendSettings.CanRun) return;
+            var solver = SolverControls.BackendSettings.CreateSolver();
 
             var cachedData = OpenedSave.CachedValue;
             if (cachedData == null) return;
@@ -405,6 +416,8 @@ namespace PalCalc.UI.ViewModel
             }
 
             var originalSolverSettings = SolverControls.AsModel;
+            originalSolverSettings.ExecutionBackend = solver.Backend;
+            originalSolverSettings.ExecutionAccuracy = solver.Backend == BreedingSolverBackend.Pathwork ? solver.AccuracyOptions : null;
             var originalGameSettings = SelectedGameSettings.ModelObject;
             var job = new SolverJobViewModel(
                 dispatcher,
@@ -416,7 +429,8 @@ namespace PalCalc.UI.ViewModel
                     )
                 ),
                 currentSpec,
-                cachedData.StateId
+                cachedData.StateId,
+                solver
             );
 
             job.JobCompleted += (job) =>

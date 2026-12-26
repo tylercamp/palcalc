@@ -34,7 +34,7 @@ namespace PalCalc.UI.ViewModel.Solver
         // (dispatcher.HasShutdownStarted checks added in case a job fails, causes UI shutdown, and remaining
         // jobs continue due to Dispose but throw more errors due to UI env. shutdown)
         private Dispatcher dispatcher;
-        private BreedingSolver solver = BreedingSolver.FromEnvironment();
+        private readonly BreedingSolver solver;
         private BreedingSolverRequest solverRequest;
         private CancellationTokenSource tokenSource;
         private SolverStateController solverController;
@@ -123,11 +123,13 @@ namespace PalCalc.UI.ViewModel.Solver
             Dispatcher dispatcher,
             BreedingSolverRequest solverRequest,
             PalSpecifierViewModel spec,
-            int saveStateId
+            int saveStateId,
+            BreedingSolver solver
         )
         {
             this.dispatcher = dispatcher;
             this.solverRequest = solverRequest;
+            this.solver = solver ?? throw new ArgumentNullException(nameof(solver));
 
             Specifier = spec;
 
@@ -245,7 +247,7 @@ namespace PalCalc.UI.ViewModel.Solver
                     // Do not silently rerun with different mechanics or crash the app
                     // when the explicitly selected native backend cannot handle a request.
                     System.Windows.MessageBox.Show(
-                        e.Message + "\n\nTo use the managed solver, restart PalCalc without PALCALC_PATHWORK_DLL.",
+                        e.Message + "\n\nChoose Classic in the solver backend settings to use the managed solver.",
                         "Pathwork", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                 });
             }

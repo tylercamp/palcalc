@@ -22,13 +22,14 @@ public sealed class PathworkBackendTests
 
     private static BreedingSolverRequest Request(string pal, IEnumerable<PalInstance> owned,
         List<PassiveSkill>? requiredPassives = null, List<ActiveSkill>? requiredAttacks = null,
-        string? wildParent = null, bool surgery = false, ResultPruningPolicy? pruning = null)
+        string? wildParent = null, bool surgery = false, ResultPruningPolicy? pruning = null, int ivHp = 0)
     {
         var target = new PalSpecifier
         {
             Pal = pal.ToPal(DB),
             RequiredPassives = requiredPassives ?? [],
             RequiredAttacks = requiredAttacks ?? [],
+            IV_HP = ivHp,
         };
         return new BreedingSolverRequest(target, new BreedingSolverSettings(
             db: DB,
@@ -184,6 +185,51 @@ public sealed class PathworkBackendTests
         var request = Request("Anubis", [], pruning: new ResultPruningPolicy(_ => []));
         var error = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
         StringAssert.Contains(error.Message, "custom result-pruning");
+    }
+
+    [TestMethod]
+    public void BundledDataIdentityAndIndependentHandleLifetime()
+    {
+        _ = NativeSolver();
+        var path = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable)!;
+        var info = RustSolverLibrary.Inspect(path);
+        if (!info.HasBundledData) Assert.Inconclusive("Requires additive bundled-data capability.");
+        Assert.AreEqual(1U, info.AbiVersion);
+        RustSolverLibrary.Configure(path);
+        using var a = RustGameData.LoadBundled(DB, PalBreedingDB.LoadEmbedded(DB));
+        using var b = RustGameData.LoadBundled(DB, PalBreedingDB.LoadEmbedded(DB));
+        Assert.AreNotEqual(a.Handle, b.Handle);
+        var old = a.Handle;
+        a.Dispose();
+        Assert.IsFalse(RustSolverLibrary.UnloadGameData(old));
+        Assert.IsTrue(b.Handle > 0);
+        var anubis = "Anubis".ToPal(DB);
+        Assert.AreSame(anubis, b.PalAt(b.IndexOf(anubis)));
+    }
+
+    [TestMethod]
+    public void CorrectedInheritanceIsExplicitPerRequestAndReconstructs()
+    {
+        _ = NativeSolver();
+        var path = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable)!;
+        var info = RustSolverLibrary.Inspect(path);
+        if (!PathworkAccuracyOptions.Improved.IsSupportedBy(info.AccuracyCapabilities))
+            Assert.Inconclusive("Requires additive corrected inheritance capability.");
+        var swift = "Swift".ToStandardPassive(DB);
+        var male = SolverTestScenario.Owned("Katress", PalGender.MALE, [swift], ivHp: 100);
+        var female = SolverTestScenario.Owned("Wixen", PalGender.FEMALE, [swift], ivHp: 99);
+        var request = Request("Wixen Noct", [male, female], requiredPassives: [swift], ivHp: 100);
+        var legacy = new BreedingSolver(BreedingSolverBackend.Pathwork, path);
+        var initial = legacy.Solve(request, new SolverStateController()).Results.OfType<BredPalReference>().ToList();
+        var improved = new BreedingSolver(BreedingSolverBackend.Pathwork, path, PathworkAccuracyOptions.Improved);
+        var corrected = improved.Solve(request, new SolverStateController()).Results.OfType<BredPalReference>().ToList();
+        Assert.IsTrue(initial.Count > 0);
+        Assert.IsTrue(corrected.Count > 0);
+        Assert.IsTrue(corrected.All(request.Target.IsSatisfiedBy));
+        Assert.IsTrue(corrected.Any(c => initial.All(l => l.IVsProbability != c.IVsProbability)),
+            "Corrected IV random-roll probability should differ from the compatibility estimate.");
+        var again = legacy.Solve(request, new SolverStateController()).Results.OfType<BredPalReference>().ToList();
+        CollectionAssert.AreEquivalent(initial.Select(r => r.IVsProbability).ToList(), again.Select(r => r.IVsProbability).ToList());
     }
 
     [TestMethod]

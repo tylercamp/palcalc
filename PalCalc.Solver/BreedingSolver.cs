@@ -18,11 +18,12 @@ public sealed class BreedingSolver
     public const string PathworkLibraryEnvironmentVariable = "PALCALC_PATHWORK_DLL";
 
     private readonly string pathworkLibraryPath;
+    public PathworkAccuracyOptions AccuracyOptions { get; }
     public BreedingSolverBackend Backend { get; }
 
     public BreedingSolver() : this(BreedingSolverBackend.Managed) { }
 
-    public BreedingSolver(BreedingSolverBackend backend, string pathworkLibraryPath = null)
+    public BreedingSolver(BreedingSolverBackend backend, string pathworkLibraryPath = null, PathworkAccuracyOptions accuracyOptions = null)
     {
         if (!Enum.IsDefined(backend))
             throw new ArgumentOutOfRangeException(nameof(backend));
@@ -31,6 +32,9 @@ public sealed class BreedingSolver
         if (backend == BreedingSolverBackend.Managed && pathworkLibraryPath != null)
             throw new ArgumentException("A native DLL path is only valid for the Pathwork backend.", nameof(pathworkLibraryPath));
 
+        AccuracyOptions = accuracyOptions ?? PathworkAccuracyOptions.Legacy;
+        if (backend == BreedingSolverBackend.Managed && !AccuracyOptions.IsLegacy)
+            throw new ArgumentException("Corrected inheritance options require Pathwork.", nameof(accuracyOptions));
         Backend = backend;
         this.pathworkLibraryPath = pathworkLibraryPath;
     }
@@ -58,7 +62,7 @@ public sealed class BreedingSolver
 
         if (Backend == BreedingSolverBackend.Pathwork)
         {
-            var native = new RustBreedingSolver(pathworkLibraryPath)
+            var native = new RustBreedingSolver(pathworkLibraryPath, AccuracyOptions)
             {
                 StatusUpdateInterval = StatusUpdateInterval
             };

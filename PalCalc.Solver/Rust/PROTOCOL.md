@@ -188,3 +188,25 @@ Where C# breaks a tie by hash code (which changes each time a program starts), R
 `maxThreads` worker threads (0 = every core) share the work, and the list doesn't depend on how many there are: they try parent pairs and drop children that are over the time limit, no better than a Pal already kept, or slower than an earlier child of the same kind in their own piece of work (one thread would drop those too). The calling thread then checks what's left against every earlier child and records it, in pair order, exactly as one thread would. Each kind of Pal's trimming also runs on the workers. Progress and Pause/Cancel callbacks only ever run on the thread that called `pcs_solve`.
 
 How it's checked (`SearchParityTests`): the C# solver's own result list changes between launches, and its best path can change with its thread count. So Rust is checked on its best path (time, fewest Special Cakes, and least surgery gold) against one-thread C#, on every bred Pal's time and cake count being the ones C# works out for it, on every surgery Pal's passives and gold, on attack loadouts using attacks the parent knows and giving the odds used, on giving the same list twice, and on giving the same list on 1, 2, 4, and every core. Searches with and without required attacks are checked separately. With required attacks C# can tie two Pals that only turn out different once loadouts are picked, and which one it keeps changes per launch; a best path that one of C#'s other thread counts gives is counted as C# varying, and only a few are allowed.
+
+## Additive Pathwork capability extensions (ABI 1)
+
+Optional export pcs_pathwork_accuracy_capabilities() returns a bitmask:
+bit 0 corrected IVs, bit 1 corrected passives. Only if advertised, send the
+optional top-level request field accuracy containing boolean correctedIvs
+and correctedPassives. Explicit false disables each correction. Omitting the
+field preserves old caller behavior. An old DLL without the export supports
+only Legacy-compatible in this UI.
+
+Optional pcs_load_bundled_game_data() returns the standard JSON success
+envelope with handle, version, fingerprint (hexadecimal FNV-1a over the raw
+db.json bytes, zero separator, and breeding.json bytes), and the ordered
+pals, passives, attacks internal name arrays. The handle uses the existing
+pcs_unload_game_data. C# checks the two embedded resources and database
+revision, then uses the arrays to map request and result IDs. The native
+bundle is authoritative. Legacy pcs_load_game_data remains for older
+libraries/testing. A corrected legacy-upload request provides sourceVersion
+to bind the verified ordered passive pool.
+
+The response remains a fixed-plan result. Adaptive policies are not a
+supported capability and must not be represented as a simple fixed tree.

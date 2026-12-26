@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using PalCalc.Solver;
 using PalCalc.Model;
 using System.Collections.Generic;
 
@@ -31,6 +32,12 @@ namespace PalCalc.UI.Persistence.Dto
     [JsonObject(ItemRequired = Required.Always)]
     internal sealed class SolverSettingsSnapshotDto
     {
+        [JsonProperty(Required = Required.Default)]
+        public BreedingSolverBackend? ExecutionBackend { get; init; }
+        [JsonProperty(Required = Required.Default)]
+        public bool? CorrectedIVs { get; init; }
+        [JsonProperty(Required = Required.Default)]
+        public bool? CorrectedPassives { get; init; }
         public int MaxBreedingSteps { get; init; }
         public int MaxSolverIterations { get; init; }
         public int MaxWildPals { get; init; }

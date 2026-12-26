@@ -43,9 +43,9 @@ public sealed class RustGameData : IDisposable
     public ulong Handle => (ulong)Interlocked.Read(ref handle);
 
     /// <summary>Loads a fresh database snapshot. The caller must dispose it.</summary>
-    public static RustGameData Load(PalDB db, PalBreedingDB breedingDB)
+    public static RustGameData Load(PalDB db, PalBreedingDB breedingDB, bool includeSourceVersion = false)
     {
-        var data = Prepare(db, breedingDB, out var json);
+        var data = Prepare(db, breedingDB, out var json, includeSourceVersion);
         var reply = RustSolverLibrary.LoadGameData(json);
         if (!reply.IsSuccess)
             throw new RustSolverException(reply.Error!);
@@ -55,11 +55,90 @@ public sealed class RustGameData : IDisposable
         return data;
     }
 
+    private static readonly Lazy<string> EmbeddedFingerprint = new(() =>
+    {
+        // Matches palcalc-data's FNV-1a fingerprint over the two raw embedded
+        // resources separated by a NUL. Do not compare reserialized JSON.
+        var assembly = typeof(PalDB).Assembly;
+        var prefix = assembly.GetName().Name;
+        ulong hash = 0xcbf29ce484222325UL;
+        void Append(Stream stream)
+        {
+            var bytes = new byte[8192];
+            int n;
+            while ((n = stream.Read(bytes, 0, bytes.Length)) > 0)
+                for (var i = 0; i < n; i++)
+                    hash = unchecked((hash ^ bytes[i]) * 0x100000001b3UL);
+        }
+        using (var db = assembly.GetManifestResourceStream($"{prefix}.db.json")
+            ?? throw new RustSolverException("PalCalc's embedded database resource is missing."))
+            Append(db);
+        hash = unchecked(hash * 0x100000001b3UL);
+        using (var breeding = assembly.GetManifestResourceStream($"{prefix}.breeding.json")
+            ?? throw new RustSolverException("PalCalc's embedded breeding resource is missing."))
+            Append(breeding);
+        return hash.ToString("x16");
+    });
+
+    public static string EmbeddedBundleFingerprint => EmbeddedFingerprint.Value;
+
+    /// <summary>Maps the native bundle's ordered identities rather than uploading C# tables.</summary>
+    public static RustGameData LoadBundled(PalDB db, PalBreedingDB breedingDB)
+    {
+        if (!ReferenceEquals(db, PalDB.LoadEmbedded()) || !ReferenceEquals(breedingDB, PalBreedingDB.LoadEmbedded(db)))
+            throw new RustSolverException("The bundled Pathwork backend requires PalCalc's embedded game database. Custom databases are not supported on this path.");
+        ValidateMechanics(db.BreedingMechanics);
+        var reply = RustSolverLibrary.LoadBundledGameData();
+        if (!reply.IsSuccess) throw new RustSolverException(reply.Error!);
+        ulong nativeHandle = 0;
+        try
+        {
+            using var doc = JsonDocument.Parse(reply.Json!);
+            var value = doc.RootElement;
+            nativeHandle = value.GetProperty("handle").GetUInt64();
+            if (nativeHandle == 0) throw new RustSolverException("Pathwork returned an invalid bundled data handle.");
+            var version = value.GetProperty("version").GetString();
+            var fingerprint = value.GetProperty("fingerprint").GetString();
+            if (version != db.Version || !string.Equals(fingerprint, EmbeddedFingerprint.Value, StringComparison.OrdinalIgnoreCase))
+                throw new RustSolverException($"Pathwork's bundled database ({version}, {fingerprint}) differs from PalCalc's embedded database ({db.Version}, {EmbeddedFingerprint.Value}). Use a matching Pathwork DLL or Classic.");
+
+            var palLookup = db.Pals.ToDictionary(p => p.InternalName, StringComparer.Ordinal);
+            var passiveLookup = db.PassiveSkills.Where(p => p.InternalName != null)
+                .GroupBy(p => p.InternalName, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var attackLookup = db.ActiveSkills.Where(a => a.InternalName != null)
+                .GroupBy(a => a.InternalName, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+            List<string> Names(string key) => value.GetProperty(key).EnumerateArray()
+                .Select(item => item.GetString() ?? throw new RustSolverException($"Invalid {key} identity in native bundle.")).ToList();
+            var pals = Names("pals").Select(name => palLookup.TryGetValue(name, out var pal) ? pal
+                : throw new RustSolverException($"Pal '{name}' in Pathwork's bundle is not in the matching PalCalc database.")).ToList();
+            var passiveNames = Names("passives");
+            var attackNames = Names("attacks");
+            var passives = passiveNames.Select(name => passiveLookup.TryGetValue(name, out var passive)
+                ? passive : name.InternalToStandardPassive(db)).ToList();
+            var attacks = attackNames.Select(name => attackLookup.TryGetValue(name, out var attack)
+                ? attack : name.InternalToActive(db)).ToList();
+            var passiveIndex = passiveNames.Select((name, i) => (name, i)).ToDictionary(x => x.name, x => x.i, StringComparer.Ordinal);
+            var attackIndex = attackNames.Select((name, i) => (name, i)).ToDictionary(x => x.name, x => x.i, StringComparer.Ordinal);
+            var data = new RustGameData(db, db.BreedingMechanics, (long)nativeHandle, pals, passives, attacks, passiveIndex, attackIndex);
+            nativeHandle = 0;
+            return data;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException or KeyNotFoundException)
+        {
+            throw new RustSolverException($"Pathwork returned invalid bundled data identities: {ex.Message}");
+        }
+        finally
+        {
+            if (nativeHandle != 0) RustSolverLibrary.UnloadGameData(nativeHandle);
+        }
+    }
+
     /// <summary>
     /// The game data and its JSON, not yet sent to the Rust library (<see cref="Handle"/> is 0).
     /// rust/parity/PalCalc.ParityDump uses this to show what C# sends, without the library.
     /// </summary>
-    internal static RustGameData Prepare(PalDB db, PalBreedingDB breedingDB, out byte[] gameDataJson)
+    internal static RustGameData Prepare(PalDB db, PalBreedingDB breedingDB, out byte[] gameDataJson, bool includeSourceVersion = false)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(breedingDB);
@@ -116,7 +195,8 @@ public sealed class RustGameData : IDisposable
         using (var json = new Utf8JsonWriter(buffer))
         {
             json.WriteStartObject();
-
+            if (includeSourceVersion)
+                json.WriteString("sourceVersion", db.Version ?? "unknown");
 
             json.WriteStartObject("mechanics");
             json.WriteStartArray("ivInheritanceWeights");

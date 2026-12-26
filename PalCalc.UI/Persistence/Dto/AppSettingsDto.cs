@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using PalCalc.Solver;
 using PalCalc.UI.Localization;
 using PalCalc.UI.Model;
 using System.Collections.Generic;
@@ -12,6 +13,11 @@ namespace PalCalc.UI.Persistence.Dto
         public List<string> ExtraSaveLocations { get; init; }
         public List<string> FakeSaveNames { get; init; }
         public SolverSettingsDto SolverSettings { get; init; }
+
+        // Additive optional machine preference. Older storage remains readable and
+        // older PalCalc versions can ignore it without a storage-schema migration.
+        [JsonProperty(Required = Required.Default)]
+        public SolverBackendSettingsDto BackendSettings { get; init; }
         public List<PassiveSkillsPresetDto> PassiveSkillsPresets { get; init; }
         public List<PalListPresetDto> PalListPresets { get; init; }
         public TranslationLocale Locale { get; init; }
@@ -24,6 +30,14 @@ namespace PalCalc.UI.Persistence.Dto
 
         [JsonProperty(Required = Required.AllowNull)]
         public string SkippedAppVersion { get; init; }
+    }
+
+    internal sealed class SolverBackendSettingsDto
+    {
+        public BreedingSolverBackend Backend { get; init; }
+        public string LibraryPath { get; init; }
+        public bool CorrectedIVs { get; init; }
+        public bool CorrectedPassives { get; init; }
     }
 
     [JsonObject(ItemRequired = Required.Always)]

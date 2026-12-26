@@ -124,6 +124,9 @@ namespace PalCalc.UI.Persistence.Serialization
 
         internal static SolverSettingsSnapshotDto ToDto(SerializableSolverSettings value) => new()
         {
+            ExecutionBackend = value.ExecutionBackend,
+            CorrectedIVs = value.ExecutionAccuracy?.CorrectedIVs,
+            CorrectedPassives = value.ExecutionAccuracy?.CorrectedPassives,
             MaxBreedingSteps = value.MaxBreedingSteps,
             MaxSolverIterations = value.MaxSolverIterations,
             MaxWildPals = value.MaxWildPals,
@@ -141,6 +144,10 @@ namespace PalCalc.UI.Persistence.Serialization
 
         internal static SerializableSolverSettings FromDto(SolverSettingsSnapshotDto value, PalDB db) => new()
         {
+            ExecutionBackend = value.ExecutionBackend,
+            ExecutionAccuracy = value.CorrectedIVs.HasValue && value.CorrectedPassives.HasValue
+                ? new PalCalc.Solver.Rust.PathworkAccuracyOptions(value.CorrectedIVs.Value, value.CorrectedPassives.Value)
+                : null,
             MaxBreedingSteps = value.MaxBreedingSteps,
             MaxSolverIterations = value.MaxSolverIterations,
             MaxWildPals = value.MaxWildPals,

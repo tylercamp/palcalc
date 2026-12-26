@@ -20,6 +20,13 @@ namespace PalCalc.UI.Persistence.Serialization
             value = Normalize(value);
             return new AppSettingsDto
             {
+                BackendSettings = new SolverBackendSettingsDto
+                {
+                    Backend = value.BackendSettings.Backend,
+                    LibraryPath = value.BackendSettings.LibraryPath,
+                    CorrectedIVs = value.BackendSettings.CorrectedIVs,
+                    CorrectedPassives = value.BackendSettings.CorrectedPassives,
+                },
                 ExtraSaveLocations = value.ExtraSaveLocations.ToList(),
                 FakeSaveNames = value.FakeSaveNames.ToList(),
                 SolverSettings = new SolverSettingsDto
@@ -55,6 +62,13 @@ namespace PalCalc.UI.Persistence.Serialization
 
             return new AppSettings
             {
+                BackendSettings = value.BackendSettings == null ? new SolverBackendSettings() : new SolverBackendSettings
+                {
+                    Backend = Enum.IsDefined(value.BackendSettings.Backend) ? value.BackendSettings.Backend : PalCalc.Solver.BreedingSolverBackend.Managed,
+                    LibraryPath = value.BackendSettings.LibraryPath,
+                    CorrectedIVs = value.BackendSettings.CorrectedIVs,
+                    CorrectedPassives = value.BackendSettings.CorrectedPassives,
+                },
                 ExtraSaveLocations = value.ExtraSaveLocations.ToList(),
                 FakeSaveNames = value.FakeSaveNames.ToList(),
                 SolverSettings = new SerializableSolverSettings
@@ -90,6 +104,7 @@ namespace PalCalc.UI.Persistence.Serialization
             value.ExtraSaveLocations ??= [];
             value.FakeSaveNames ??= [];
             value.SolverSettings ??= new SerializableSolverSettings();
+            value.BackendSettings ??= new SolverBackendSettings();
             value.SolverSettings.BannedBredPalInternalNames ??= [];
             value.SolverSettings.BannedWildPalInternalNames ??= [];
             value.SolverSettings.BannedSurgeryPassiveInternalNames ??= [];

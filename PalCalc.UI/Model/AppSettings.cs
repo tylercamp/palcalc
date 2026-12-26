@@ -1,4 +1,6 @@
 ﻿using PalCalc.Model;
+using PalCalc.Solver;
+using PalCalc.Solver.Rust;
 using PalCalc.UI.Localization;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,6 +27,16 @@ namespace PalCalc.UI.Model
         public string Name { get; set; }
 
         public List<string> PalInternalNames { get; set; }
+    }
+
+    // Machine-local backend selection is separate from shared search constraints
+    // and from saved result snapshots (which must not contain a local DLL path).
+    public class SolverBackendSettings
+    {
+        public BreedingSolverBackend Backend { get; set; } = BreedingSolverBackend.Managed;
+        public string LibraryPath { get; set; }
+        public bool CorrectedIVs { get; set; }
+        public bool CorrectedPassives { get; set; }
     }
 
     public class SerializableSolverSettings
@@ -54,6 +66,10 @@ namespace PalCalc.UI.Model
             "MutationPal_Babysitter", // Babysitter
             "PAL_ALLAttack_up3", // Demon God
         ];
+
+        // Optional provenance; null for results created before backend selection.
+        public BreedingSolverBackend? ExecutionBackend { get; set; }
+        public PathworkAccuracyOptions ExecutionAccuracy { get; set; }
 
         public int MaxBreedingSteps { get; set; } = 10;
         public int MaxSolverIterations { get; set; } = 20;
@@ -135,6 +151,8 @@ namespace PalCalc.UI.Model
         public List<string> FakeSaveNames { get; set; } = [];
 
         public SerializableSolverSettings SolverSettings { get; set; } = new();
+
+        public SolverBackendSettings BackendSettings { get; set; } = new();
 
         public List<PassiveSkillsPreset> PassiveSkillsPresets { get; set; } = [];
 
