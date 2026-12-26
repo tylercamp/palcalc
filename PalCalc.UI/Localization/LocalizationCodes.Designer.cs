@@ -424,6 +424,10 @@ namespace PalCalc.UI.Localization {
         /// <summary>
         ///   Looks up a localized string similar to .
         /// </summary>
+        LC_EXPORT_SAVE_CSV_FAILED,
+        /// <summary>
+        ///   Looks up a localized string similar to .
+        /// </summary>
         LC_EXPORT_SAVE_DESCRIPTION,
         /// <summary>
         ///   Looks up a localized string similar to .
