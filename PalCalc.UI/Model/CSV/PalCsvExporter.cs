@@ -23,7 +23,7 @@ namespace PalCalc.UI.Model.CSV
                 var maxPassives = items.Select(i => i.ModelObject.PassiveSkills.Count).DefaultIfEmpty(0).Max();
                 return [
                     LocalizationCodes.LC_COMMON_TRAITS.Bind().Value,
-                    .. Enumerable.Repeat("", maxPassives - 1)
+                    .. Enumerable.Repeat("", Math.Max(0, maxPassives - 1))
                 ];
             }
 
@@ -37,7 +37,7 @@ namespace PalCalc.UI.Model.CSV
                 var maxActives = items.Select(i => i.ActiveSkills.Attacks.Count).DefaultIfEmpty(0).Max();
                 return [
                     LocalizationCodes.LC_COMMON_ATTACK_SKILLS.Bind().Value,
-                    .. Enumerable.Repeat("", maxActives - 1)
+                    .. Enumerable.Repeat("", Math.Max(0, maxActives - 1))
                 ];
             }
 
