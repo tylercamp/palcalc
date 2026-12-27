@@ -5,6 +5,9 @@ using PalCalc.Solver.PalReference;
 using PalCalc.Solver.Processing;
 using PalCalc.Solver.ResultPruning;
 using PalCalc.Solver.Rust;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace PalCalc.Solver.Tests;
 
@@ -187,6 +190,77 @@ public sealed class PathworkBackendTests
         var request = Request("Anubis", [], pruning: new ResultPruningPolicy(_ => []));
         var error = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
         StringAssert.Contains(error.Message, "custom result-pruning");
+    }
+
+    [TestMethod]
+    public void DiagnosticContextOnMissingDllDoesNotLogOwnedPalDetails()
+    {
+        var input = SolverTestScenario.Owned("Anubis", PalGender.MALE);
+        input.OwnerPlayerId = "synthetic-private-owner-marker";
+        var request = Request("Anubis", [input]);
+        var native = new BreedingSolver(BreedingSolverBackend.Pathwork,
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "palcalc_solver.dll"));
+        var sink = new DiagnosticLogSink();
+        var old = Log.Logger;
+        using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        Log.Logger = logger;
+        try
+        {
+            var ex = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
+            Assert.IsFalse(ex.IsInternalError);
+            Assert.AreEqual("Configure", ex.RunContext!.LastPhase);
+            Assert.AreEqual(DB.Version, ex.RunContext.DatabaseVersion);
+            var logged = sink.Events.Single(e => e.Properties.ContainsKey("RunContext"));
+            Assert.AreEqual(LogEventLevel.Warning, logged.Level);
+            Assert.IsFalse(logged.RenderMessage().Contains(input.OwnerPlayerId));
+        }
+        finally { Log.Logger = old; }
+    }
+
+    [TestMethod]
+    public void InjectedNativeWorkerPanicReachesManagedExceptionAndSerilog()
+    {
+        if (Environment.GetEnvironmentVariable("PALCALC_PATHWORK_TEST_INJECTION") != "1")
+            Assert.Inconclusive("Use an explicitly compiled diagnostic-test-injection DLL, never a production release.");
+        var native = NativeSolver();
+        var input = SolverTestScenario.Owned("Anubis", PalGender.MALE);
+        input.OwnerPlayerId = "__PATHWORK_DIAGNOSTICS_TEST_WORKER_PANIC__";
+        var request = Request("Anubis", [input]);
+        var sink = new DiagnosticLogSink();
+        var old = Log.Logger;
+        using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        Log.Logger = logger;
+        try
+        {
+            var failure = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
+            Assert.IsTrue(failure.IsInternalError);
+            var diag = failure.Diagnostic!;
+            Assert.AreEqual("panic", diag.Kind);
+            Assert.AreEqual("pcs_solve", diag.Operation);
+            StringAssert.Contains(diag.Message, "Injected Pathwork worker panic");
+            StringAssert.Contains(diag.Location!, "search.rs");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(diag.Backtrace));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(diag.Thread));
+            Assert.AreEqual(DB.Version, failure.RunContext!.DatabaseVersion);
+            Assert.AreEqual(RustGameData.EmbeddedBundleFingerprint, failure.RunContext.DatabaseFingerprint);
+            Assert.AreEqual(1u, failure.RunContext.AbiVersion);
+            Assert.AreEqual(PathworkAccuracyOptions.Legacy, failure.RunContext.Accuracy);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(failure.RunContext.LastPhase));
+            var logged = sink.Events.Single(e => e.Properties.ContainsKey("Diagnostic"));
+            Assert.AreEqual(LogEventLevel.Error, logged.Level);
+            StringAssert.Contains(logged.RenderMessage(), diag.Message);
+            Assert.IsFalse(logged.RenderMessage().Contains(input.OwnerPlayerId));
+
+            input.OwnerPlayerId = "solver-test-player";
+            Assert.AreEqual(1, native.Solve(request, new SolverStateController()).Results.Count);
+        }
+        finally { Log.Logger = old; }
+    }
+
+    private sealed class DiagnosticLogSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }
 
     [TestMethod]

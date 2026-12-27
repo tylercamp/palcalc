@@ -1,6 +1,8 @@
 #nullable enable
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Serilog;
 
 namespace PalCalc.Solver.Rust;
 
@@ -35,9 +37,18 @@ public static partial class RustSolverLibrary
             if (libraryInfo != null)
                 return RequireSameLibrary(fullPath);
 
-            var (handle, info) = LoadValidated(fullPath);
-            NativeLibrary.Free(handle);
-            return info;
+            try
+            {
+                var (handle, info) = LoadValidated(fullPath);
+                NativeLibrary.Free(handle);
+                return info;
+            }
+            catch (RustSolverException ex) when (ex.IsInternalError)
+            {
+                Log.ForContext(typeof(RustSolverLibrary)).Error(ex,
+                    "Pathwork inspection failed: {@Diagnostic}; {@RunContext}", ex.Diagnostic, ex.RunContext);
+                throw;
+            }
         }
     }
 
@@ -83,12 +94,16 @@ public static partial class RustSolverLibrary
     private static unsafe (IntPtr Handle, PathworkLibraryInfo Info) LoadValidated(string fullPath)
     {
         IntPtr handle = IntPtr.Zero;
+        var timer = Stopwatch.StartNew();
+        uint? loadedAbi = null;
+        string? loadedVersion = null;
         try
         {
             handle = NativeLibrary.Load(fullPath);
             if (!NativeLibrary.TryGetExport(handle, "pcs_pathwork_abi_version", out var abi))
                 throw new RustSolverException("This is not a supported Pathwork solver DLL (missing ABI version export).");
             var abiVersion = ((delegate* unmanaged[Cdecl]<uint>)abi)();
+            loadedAbi = abiVersion;
             if (abiVersion != ExpectedAbi)
                 throw new RustSolverException($"Unsupported Pathwork ABI {abiVersion}; this PalCalc build expects ABI {ExpectedAbi}.");
 
@@ -100,6 +115,7 @@ public static partial class RustSolverLibrary
             }
             var versionExport = NativeLibrary.GetExport(handle, "pcs_version");
             var version = Marshal.PtrToStringUTF8(((delegate* unmanaged[Cdecl]<IntPtr>)versionExport)()) ?? "";
+            loadedVersion = version;
             var capabilities = NativeLibrary.TryGetExport(handle, "pcs_pathwork_accuracy_capabilities", out var cap)
                 ? (PathworkAccuracyCapabilities)((delegate* unmanaged[Cdecl]<uint>)cap)()
                 : PathworkAccuracyCapabilities.None;
@@ -108,6 +124,11 @@ public static partial class RustSolverLibrary
             var result = (handle, new PathworkLibraryInfo(fullPath, abiVersion, version, capabilities, hasBundle, bundleVersion, fingerprint));
             handle = IntPtr.Zero;
             return result;
+        }
+        catch (RustSolverException ex) when (ex.IsInternalError)
+        {
+            ex.RunContext = new(loadedVersion, loadedAbi, null, null, null, "InspectBundle", null, timer.ElapsedMilliseconds);
+            throw;
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
@@ -130,10 +151,10 @@ public static partial class RustSolverLibrary
         ulong dataHandle = 0;
         try
         {
-            using var doc = JsonDocument.Parse(Marshal.PtrToStringUTF8(reply) ?? "");
-            if (!doc.RootElement.GetProperty("ok").GetBoolean())
-                throw new RustSolverException(doc.RootElement.GetProperty("error").GetString() ?? "Pathwork could not load its data bundle.");
-            var value = doc.RootElement.GetProperty("value");
+            var parsed = ParseReply(Marshal.PtrToStringUTF8(reply) ?? "");
+            if (!parsed.IsSuccess) throw parsed.ToException();
+            using var doc = JsonDocument.Parse(parsed.Json!);
+            var value = doc.RootElement;
             dataHandle = value.GetProperty("handle").GetUInt64();
             if (dataHandle == 0) throw new RustSolverException("Pathwork did not return a valid data handle.");
             return (value.GetProperty("version").GetString() ?? "", value.GetProperty("fingerprint").GetString() ?? "");
@@ -257,10 +278,19 @@ public static partial class RustSolverLibrary
             Native.pcs_free_string(reply);
         }
 
+        return ParseReply(text);
+    }
+
+    // Kept separate from ownership of native strings so malformed and older
+    // envelopes can be tested without a native library.
+    internal static RustReply ParseReply(string text)
+    {
         try
         {
             using var doc = JsonDocument.Parse(text);
             var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return RustReply.Failure("The Rust solver's reply was not a JSON object.");
             if (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True
                 && root.TryGetProperty("value", out var value))
             {
@@ -270,7 +300,8 @@ public static partial class RustSolverLibrary
             var error = root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String
                 ? e.GetString()
                 : null;
-            return RustReply.Failure(error ?? "The Rust solver reported an error without a message.");
+            return RustReply.Failure(
+                error ?? "The Rust solver reported an error without a message.", RustDiagnostic.FromReply(root));
         }
         catch (JsonException ex)
         {
@@ -328,7 +359,9 @@ public static partial class RustSolverLibrary
 /// </summary>
 public sealed record RustReply(bool IsSuccess, string? Json, string? Error)
 {
+    public RustDiagnostic? Diagnostic { get; init; }
     public static RustReply Success(string json) => new(true, json, null);
-
-    public static RustReply Failure(string error) => new(false, null, error);
+    public static RustReply Failure(string error, RustDiagnostic? diagnostic = null) =>
+        new(false, null, error) { Diagnostic = diagnostic };
+    internal RustSolverException ToException() => new(Error ?? "The Rust solver reported an error without a message.", Diagnostic);
 }

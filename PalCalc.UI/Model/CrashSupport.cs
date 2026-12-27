@@ -1,4 +1,8 @@
-﻿using PalCalc.SaveReader;
+using Microsoft.Win32;
+using PalCalc.Solver.Rust;
+using Serilog;
+using System.Text.Json;
+using PalCalc.SaveReader;
 using PalCalc.SaveReader.SaveFile;
 using System;
 using System.Collections.Generic;
@@ -72,7 +76,45 @@ namespace PalCalc.UI.Model
             return true;
         }
 
-        public static string PrepareSupportFile(string outputPath = null, ISaveGame specificSave = null)
+        // The normal support export still includes settings, recent saves and
+        // logs. For a caught native panic, include an explicit bounded JSON
+        // diagnostic too, independent of logger level or buffered file writes.
+        internal static void AddNativeDiagnostic(ZipArchive archive, RustSolverException failure)
+        {
+            if (failure?.Diagnostic == null) return;
+            using var stream = archive.CreateEntry("native-diagnostic.json").Open();
+            JsonSerializer.Serialize(stream, new
+            {
+                error = failure.Message,
+                diagnostic = failure.Diagnostic,
+                runContext = failure.RunContext,
+            }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true });
+        }
+
+        internal static void OfferNativeDiagnostic(RustSolverException failure)
+        {
+            var answer = System.Windows.MessageBox.Show(
+                failure.Message + "\n\nPathwork hit an internal error. PalCalc stopped the search. "
+                + "Would you like to export CRASHLOG.zip for support? As usual, the ZIP can contain recent "
+                + "game saves, settings and logs. Review it before sharing. Nothing is uploaded automatically.",
+                "Pathwork", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Error);
+            if (answer != System.Windows.MessageBoxResult.Yes) return;
+
+            var dialog = new SaveFileDialog { FileName = "CRASHLOG.zip", Filter = "ZIP | *.zip", AddExtension = true, DefaultExt = "zip" };
+            if (dialog.ShowDialog() != true) return;
+            try
+            {
+                PrepareSupportFile(dialog.FileName, nativeFailure: failure);
+            }
+            catch (Exception ex)
+            {
+                Log.ForContext(typeof(CrashSupport)).Warning(ex, "Unable to export Pathwork support ZIP");
+                System.Windows.MessageBox.Show("The support ZIP could not be created.", "Pathwork",
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            }
+        }
+
+        public static string PrepareSupportFile(string outputPath = null, ISaveGame specificSave = null, RustSolverException nativeFailure = null)
         {
             outputPath ??= Path.GetFullPath("CRASHLOG.zip");
             if (File.Exists(outputPath)) File.Delete(outputPath);
@@ -80,6 +122,7 @@ namespace PalCalc.UI.Model
             using (var outStream = new FileStream(outputPath, FileMode.Create))
             using (var archive = new ZipArchive(outStream, ZipArchiveMode.Create))
             {
+                AddNativeDiagnostic(archive, nativeFailure);
                 try
                 {
                     var basePath = Path.GetFullPath(Storage.DataPath);

@@ -7,6 +7,7 @@ using PalCalc.Solver.ResultPruning;
 using PalCalc.Solver.Rust;
 using PalCalc.Solver.Utils;
 using PalCalc.UI.Localization;
+using PalCalc.UI.Model;
 using PalCalc.UI.ViewModel.Mapped;
 using QuickGraph;
 using QuickGraph.Algorithms;
@@ -236,7 +237,7 @@ namespace PalCalc.UI.ViewModel.Solver
             }
             catch (RustSolverException e)
             {
-                logger.Warning(e, "Pathwork solver operation failed");
+                // RustBreedingSolver already logged the failure and run context.
                 if (dispatcher.HasShutdownStarted) return;
                 dispatcher.BeginInvoke(() =>
                 {
@@ -246,9 +247,12 @@ namespace PalCalc.UI.ViewModel.Solver
                     CurrentState = SolverState.Idle;
                     // Do not silently rerun with different mechanics or crash the app
                     // when the explicitly selected native backend cannot handle a request.
-                    System.Windows.MessageBox.Show(
-                        e.Message + "\n\nChoose Classic in the solver backend settings to use the managed solver.",
-                        "Pathwork", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                    if (e.IsInternalError)
+                        CrashSupport.OfferNativeDiagnostic(e);
+                    else
+                        System.Windows.MessageBox.Show(
+                            e.Message + "\n\nChoose Classic in the solver backend settings to use the managed solver.",
+                            "Pathwork", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
                 });
             }
             catch (Exception e)

@@ -48,7 +48,7 @@ public sealed class RustGameData : IDisposable
         var data = Prepare(db, breedingDB, out var json, includeSourceVersion);
         var reply = RustSolverLibrary.LoadGameData(json);
         if (!reply.IsSuccess)
-            throw new RustSolverException(reply.Error!);
+            throw reply.ToException();
 
         using var doc = JsonDocument.Parse(reply.Json!);
         Interlocked.Exchange(ref data.handle, (long)doc.RootElement.GetProperty("handle").GetUInt64());
@@ -89,7 +89,7 @@ public sealed class RustGameData : IDisposable
             throw new RustSolverException("The bundled Pathwork backend requires PalCalc's embedded game database. Custom databases are not supported on this path.");
         ValidateMechanics(db.BreedingMechanics);
         var reply = RustSolverLibrary.LoadBundledGameData();
-        if (!reply.IsSuccess) throw new RustSolverException(reply.Error!);
+        if (!reply.IsSuccess) throw reply.ToException();
         ulong nativeHandle = 0;
         try
         {
@@ -391,9 +391,6 @@ public sealed class RustGameData : IDisposable
             RustSolverLibrary.UnloadGameData((ulong)old);
     }
 }
-
-/// <summary>A failure reported by, or about, the Rust solver, with a readable message.</summary>
-public sealed class RustSolverException(string message) : Exception(message);
 
 /// <summary>Enum spellings shared with crates/palcalc-solver/src/protocol.rs.</summary>
 internal static class ProtocolNames
