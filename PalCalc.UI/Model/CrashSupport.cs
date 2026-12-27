@@ -190,7 +190,15 @@ namespace PalCalc.UI.Model
                 {
                     try
                     {
-                        archive.CreateEntryFromFile(path, "logs/" + Path.GetFileName(path));
+                        // (the current log is still open for writing, which `CreateEntryFromFile` doesn't allow for, so we
+                        // need to open it ourselves with `FileShare.ReadWrite`)
+                        using var logStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+                        var entry = archive.CreateEntry("logs/" + Path.GetFileName(path));
+                        entry.LastWriteTime = File.GetLastWriteTime(path);
+
+                        using var entryStream = entry.Open();
+                        logStream.CopyTo(entryStream);
                     }
                     catch { }
                 }
