@@ -23,6 +23,36 @@
     <DefineConstants>$(DefineConstants);HANDLE_ERRORS</DefineConstants>
   </PropertyGroup>
 
+  <!-- Opt-in sidecar: stage the pinned, verified Pathwork release first.
+       Keeping these files out of the .NET single-file bundle lets both
+       publish profiles use the same absolute-path native loader. -->
+  <ItemGroup Condition="'$(PathworkArtifactDirectory)' != ''">
+    <Content Include="$(PathworkArtifactDirectory)\palcalc_solver.dll;$(PathworkArtifactDirectory)\LICENSE-APACHE.txt;$(PathworkArtifactDirectory)\LICENSE-MIT.txt;$(PathworkArtifactDirectory)\THIRD-PARTY-NOTICES.txt;$(PathworkArtifactDirectory)\RUST-LIBRARY-COPYRIGHT.html;$(PathworkArtifactDirectory)\release-manifest.json">
+      <Link>Pathwork\%(Filename)%(Extension)</Link>
+      <!-- A replaced release may have earlier timestamps (reproducible ZIPs).
+           Always copy to avoid retaining an old DLL from an incremental build. -->
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
+  </ItemGroup>
+
+  <Target Name="VerifyPathworkArtifact" BeforeTargets="PrepareForBuild;ComputeFilesToPublish"
+          Condition="'$(PathworkArtifactDirectory)' != '' Or '$(PathworkArtifactDllSha256)' != ''">
+    <Error Condition="'$(PathworkArtifactDirectory)' == '' Or '$(PathworkArtifactDllSha256)' == ''"
+           Text="Supply both PathworkArtifactDirectory and PathworkArtifactDllSha256 after staging a verified Pathwork release." />
+    <Error Condition="'$(RuntimeIdentifier)' != 'win-x64'" Text="The staged Pathwork artifact requires win-x64." />
+    <VerifyFileHash File="$(PathworkArtifactDirectory)\palcalc_solver.dll" Hash="$(PathworkArtifactDllSha256)" Algorithm="SHA256" />
+    <Error Condition="!Exists('$(PathworkArtifactDirectory)\LICENSE-APACHE.txt') Or !Exists('$(PathworkArtifactDirectory)\LICENSE-MIT.txt') Or !Exists('$(PathworkArtifactDirectory)\THIRD-PARTY-NOTICES.txt') Or !Exists('$(PathworkArtifactDirectory)\RUST-LIBRARY-COPYRIGHT.html') Or !Exists('$(PathworkArtifactDirectory)\release-manifest.json')"
+           Text="Pathwork release manifest and all bundled license notices are required." />
+  </Target>
+
+  <Target Name="VerifyPublishedPathworkArtifact" AfterTargets="Publish"
+          Condition="'$(PathworkArtifactDirectory)' != ''">
+    <VerifyFileHash File="$([System.IO.Path]::Combine('$(PublishDir)', 'Pathwork', 'palcalc_solver.dll'))"
+                    Hash="$(PathworkArtifactDllSha256)" Algorithm="SHA256" />
+  </Target>
+
   <ItemGroup>
     <None Remove="Resources\Cake_Special.png" />
     <None Remove="Resources\DungeonSmall.png" />

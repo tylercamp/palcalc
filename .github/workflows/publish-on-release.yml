@@ -22,14 +22,61 @@ jobs:
       - name: Restore dependencies (with win-x64 and ReadyToRun)
         run: dotnet restore --runtime win-x64 /p:PublishReadyToRun=true
 
+      # The pin is deliberately null until a distributable Pathwork artifact
+      # has been approved. No private repository credentials are needed or
+      # provided here. A partial or invalid pin fails the release build.
+      - name: Stage pinned Pathwork release (optional)
+        id: pathwork
+        shell: pwsh
+        run: |
+          $pin = Get-Content .github/pathwork-release.json -Raw | ConvertFrom-Json
+          if (-not $pin.url -and -not $pin.sha256) {
+            'configured=false' >> $env:GITHUB_OUTPUT
+            Write-Host 'No native release pin configured: publishing Classic-only artifacts.'
+            exit 0
+          }
+          if (-not $pin.url -or -not $pin.sha256 -or $pin.url -notmatch '^https://') {
+            throw 'Pathwork release pin must have an HTTPS URL and exact archive SHA-256.'
+          }
+          ./scripts/Test-Stage-PathworkArtifact.ps1
+          $zip = Join-Path $env:RUNNER_TEMP 'pathwork-release.zip'
+          Invoke-WebRequest -Uri $pin.url -OutFile $zip
+          $artifact = ./scripts/Stage-PathworkArtifact.ps1 -ArtifactZip $zip -ExpectedSha256 $pin.sha256 -Destination (Join-Path $env:RUNNER_TEMP 'pathwork-release')
+          "PATHWORK_ARTIFACT_DIRECTORY=$($artifact.Directory)" >> $env:GITHUB_ENV
+          "PATHWORK_ARTIFACT_DLL_SHA256=$($artifact.DllSha256)" >> $env:GITHUB_ENV
+          'configured=true' >> $env:GITHUB_OUTPUT
+          Write-Host "Staged Pathwork $($artifact.ReleaseVersion), game data $($artifact.DataVersion)."
+
       # Note: Configuration, Platform, Runtime Identifier are ignored from PublishProfiles, these must be set explicitly
       #       https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-publish#pubxml-files
 
       - name: Build solution
         run: dotnet build --configuration Release /p:Platform=x64 --no-restore
 
+      - name: Verify pinned native solver against this PalCalc database
+        if: steps.pathwork.outputs.configured == 'true'
+        shell: pwsh
+        run: |
+          $env:PALCALC_PATHWORK_DLL = Join-Path $env:PATHWORK_ARTIFACT_DIRECTORY 'palcalc_solver.dll'
+          $env:PALCALC_PATHWORK_RELEASE_MANIFEST = Join-Path $env:PATHWORK_ARTIFACT_DIRECTORY 'release-manifest.json'
+          dotnet test PalCalc.Solver.Tests/PalCalc.Solver.Tests.csproj --configuration Release /p:Platform=x64 --no-build --filter FullyQualifiedName~PathworkBackendTests
+
+      - name: Verify packaged native default in PalCalc UI
+        if: steps.pathwork.outputs.configured == 'true'
+        shell: pwsh
+        run: |
+          $env:PALCALC_PATHWORK_EXPECT_PACKAGE = '1'
+          dotnet test PalCalc.UI.Tests/PalCalc.UI.Tests.csproj --configuration Release /p:Platform=x64 "/p:PathworkArtifactDirectory=$env:PATHWORK_ARTIFACT_DIRECTORY" "/p:PathworkArtifactDllSha256=$env:PATHWORK_ARTIFACT_DLL_SHA256" --filter FullyQualifiedName~BackendSettingsTests
+
       - name: Publish NonBundled profile (multiple files)
-        run: dotnet publish PalCalc.UI/PalCalc.UI.csproj --configuration Release_NoBundle -r win-x64 /p:Platform=x64 /p:PublishProfile=Properties/PublishProfiles/NonBundled.pubxml --output publish/NonBundled
+        shell: pwsh
+        run: |
+          $pathworkArgs = @()
+          if ($env:PATHWORK_ARTIFACT_DIRECTORY) {
+            $pathworkArgs += "/p:PathworkArtifactDirectory=$env:PATHWORK_ARTIFACT_DIRECTORY"
+            $pathworkArgs += "/p:PathworkArtifactDllSha256=$env:PATHWORK_ARTIFACT_DLL_SHA256"
+          }
+          dotnet publish PalCalc.UI/PalCalc.UI.csproj --configuration Release_NoBundle -r win-x64 /p:Platform=x64 /p:PublishProfile=Properties/PublishProfiles/NonBundled.pubxml --output publish/NonBundled @pathworkArgs
 
       - name: Zip NonBundled output
         run: Compress-Archive -Path publish/NonBundled/* -DestinationPath publish/PalCalc-NoBundle.zip
@@ -49,7 +96,14 @@ jobs:
           asset_path: publish/PalCalc-NoBundle.zip
 
       - name: Publish Bundled profile (single EXE)
-        run: dotnet publish PalCalc.UI/PalCalc.UI.csproj --configuration Release -r win-x64 /p:Platform=x64 /p:PublishProfile=Properties/PublishProfiles/Bundled.pubxml --output publish/Bundled
+        shell: pwsh
+        run: |
+          $pathworkArgs = @()
+          if ($env:PATHWORK_ARTIFACT_DIRECTORY) {
+            $pathworkArgs += "/p:PathworkArtifactDirectory=$env:PATHWORK_ARTIFACT_DIRECTORY"
+            $pathworkArgs += "/p:PathworkArtifactDllSha256=$env:PATHWORK_ARTIFACT_DLL_SHA256"
+          }
+          dotnet publish PalCalc.UI/PalCalc.UI.csproj --configuration Release -r win-x64 /p:Platform=x64 /p:PublishProfile=Properties/PublishProfiles/Bundled.pubxml --output publish/Bundled @pathworkArgs
 
       - name: Upload Bundled EXE
         uses: actions/upload-artifact@v7
@@ -63,3 +117,25 @@ jobs:
         with:
           upload_url: ${{ github.event.release.upload_url }}
           asset_path: publish/Bundled/PalCalc.UI.exe
+
+      # The standalone EXE deliberately remains a Classic-only distribution.
+      # The additional ZIP contains the very same EXE plus the Pathwork sidecar.
+      - name: Zip bundled output with Pathwork
+        if: steps.pathwork.outputs.configured == 'true'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path @('publish/Bundled/PalCalc.UI.exe', 'publish/Bundled/Pathwork') -DestinationPath publish/PalCalc-Pathwork.zip
+
+      - name: Upload bundled Pathwork ZIP
+        if: steps.pathwork.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: publish/PalCalc-Pathwork.zip
+          archive: false
+
+      - name: Upload release asset for bundled Pathwork ZIP
+        if: github.event_name == 'release' && steps.pathwork.outputs.configured == 'true'
+        uses: shogo82148/actions-upload-release-asset@v1.10.2
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: publish/PalCalc-Pathwork.zip

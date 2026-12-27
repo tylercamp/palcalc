@@ -1317,7 +1317,7 @@ If enabled, Special Cakes will also be considered for passive inheritance, and e
     <value>Pathwork (Rust)</value>
   </data>
   <data name="LC_SOLVER_BACKEND_DLL" xml:space="preserve">
-    <value>Pathwork DLL (trusted local file)</value>
+    <value>Pathwork DLL (trusted local file; clear to use default)</value>
   </data>
   <data name="LC_SOLVER_BACKEND_VALIDATE" xml:space="preserve">
     <value>Validate</value>

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using PalCalc.Model;
 using PalCalc.Solver.PalReference;
 using PalCalc.Solver.Processing;
@@ -185,6 +187,36 @@ public sealed class PathworkBackendTests
         var request = Request("Anubis", [], pruning: new ResultPruningPolicy(_ => []));
         var error = Assert.ThrowsException<RustSolverException>(() => native.Solve(request, new SolverStateController()));
         StringAssert.Contains(error.Message, "custom result-pruning");
+    }
+
+    [TestMethod]
+    public void ReleaseArtifactMatchesManifestAndCurrentPalCalc()
+    {
+        var manifestPath = Environment.GetEnvironmentVariable("PALCALC_PATHWORK_RELEASE_MANIFEST");
+        if (string.IsNullOrWhiteSpace(manifestPath))
+            Assert.Inconclusive("Supply PALCALC_PATHWORK_RELEASE_MANIFEST for a pinned release package test.");
+        _ = NativeSolver();
+        var path = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable)!;
+        using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var root = manifest.RootElement;
+        Assert.AreEqual(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.AreEqual("x86_64-pc-windows-msvc", root.GetProperty("target").GetString());
+        var file = root.GetProperty("files").GetProperty("palcalc_solver.dll");
+        using (var dll = File.OpenRead(path))
+        {
+            Assert.AreEqual(file.GetProperty("size").GetInt64(), dll.Length);
+            Assert.AreEqual(file.GetProperty("sha256").GetString()!.ToUpperInvariant(),
+                Convert.ToHexString(SHA256.HashData(dll)));
+        }
+        var info = RustSolverLibrary.Inspect(path);
+        Assert.AreEqual(root.GetProperty("releaseVersion").GetString(), info.Version);
+        Assert.AreEqual(root.GetProperty("abiVersion").GetUInt32(), info.AbiVersion);
+        Assert.IsTrue(info.HasBundledData);
+        Assert.IsTrue(PathworkAccuracyOptions.Improved.IsSupportedBy(info.AccuracyCapabilities));
+        Assert.AreEqual(root.GetProperty("gameData").GetProperty("version").GetString(), info.BundleVersion);
+        Assert.AreEqual(root.GetProperty("gameData").GetProperty("fingerprint").GetString()!.ToUpperInvariant(), info.BundleFingerprint!.ToUpperInvariant());
+        Assert.AreEqual(DB.Version, info.BundleVersion);
+        Assert.AreEqual(RustGameData.EmbeddedBundleFingerprint.ToUpperInvariant(), info.BundleFingerprint.ToUpperInvariant());
     }
 
     [TestMethod]

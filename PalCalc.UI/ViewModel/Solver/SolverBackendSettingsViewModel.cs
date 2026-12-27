@@ -6,6 +6,7 @@ using PalCalc.Solver;
 using PalCalc.Solver.Rust;
 using PalCalc.UI.Model;
 using System;
+using System.IO;
 
 namespace PalCalc.UI.ViewModel.Solver
 {
@@ -15,15 +16,18 @@ namespace PalCalc.UI.ViewModel.Solver
         private readonly Func<string, PathworkLibraryInfo> inspect;
         private readonly Func<string> dataVersion;
         private BreedingSolverBackend backend;
-        private string libraryPath;
+        private string libraryPathOverride;
+        private readonly string defaultLibraryPath;
         private PathworkAccuracyOptions accuracy = PathworkAccuracyOptions.Legacy;
         private PathworkLibraryInfo libraryInfo;
         private string validationError;
 
-        public SolverBackendSettingsViewModel(Func<string, PathworkLibraryInfo> inspect = null, Func<string> dataVersion = null)
+        public SolverBackendSettingsViewModel(Func<string, PathworkLibraryInfo> inspect = null, Func<string> dataVersion = null,
+            Func<string> defaultLibrary = null)
         {
             this.inspect = inspect ?? RustSolverLibrary.Inspect;
             this.dataVersion = dataVersion ?? (() => PalDB.LoadEmbedded().Version);
+            defaultLibraryPath = (defaultLibrary ?? DefaultLibraryPath)();
             ValidateLibraryCommand = new RelayCommand(ValidateLibrary);
             BrowseLibraryCommand = new RelayCommand(() =>
             {
@@ -67,17 +71,36 @@ namespace PalCalc.UI.ViewModel.Solver
             ConfigurationChanged?.Invoke();
         }
 
+        // Use an absolute, application-relative DLL path. Never search the
+        // working directory or PATH for a native library. A developer's old
+        // environment suggestion is used only when no shipped DLL is present.
+        internal static string DefaultLibraryPath()
+        {
+            var bundled = Path.Combine(AppContext.BaseDirectory, "Pathwork", "palcalc_solver.dll");
+            if (File.Exists(bundled)) return bundled;
+            var environment = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable);
+            return string.IsNullOrWhiteSpace(environment) ? bundled : environment.Trim();
+        }
+
+        // Persist only an explicit override, not the installation directory.
+        // Clearing the text returns to this installation's default.
         public string LibraryPath
         {
-            get => libraryPath;
+            get => libraryPathOverride ?? defaultLibraryPath;
             set
             {
-                var path = value?.Trim();
-                if (libraryPath == path) return;
-                libraryPath = path;
+                var path = string.IsNullOrWhiteSpace(value) || string.Equals(value.Trim(), defaultLibraryPath, StringComparison.OrdinalIgnoreCase)
+                    ? null : value.Trim();
+                if (libraryPathOverride == path)
+                {
+                    OnPropertyChanged(nameof(LibraryPath));
+                    return;
+                }
+                libraryPathOverride = path;
                 libraryInfo = null;
                 validationError = null;
-                NotifyState();
+                if (UsePathwork && path == null) ValidateLibrary();
+                else NotifyState();
                 ConfigurationChanged?.Invoke();
             }
         }
@@ -155,7 +178,7 @@ namespace PalCalc.UI.ViewModel.Solver
             {
                 try
                 {
-                    libraryInfo = inspect(libraryPath);
+                    libraryInfo = inspect(LibraryPath);
                 }
                 catch (RustSolverException e)
                 {
@@ -185,7 +208,7 @@ namespace PalCalc.UI.ViewModel.Solver
         public SolverBackendSettings AsModel => new()
         {
             Backend = backend,
-            LibraryPath = libraryPath,
+            LibraryPath = libraryPathOverride,
             CorrectedIVs = accuracy.CorrectedIVs,
             CorrectedPassives = accuracy.CorrectedPassives,
         };
@@ -194,9 +217,9 @@ namespace PalCalc.UI.ViewModel.Solver
         {
             model ??= new SolverBackendSettings();
             backend = Enum.IsDefined(model.Backend) ? model.Backend : BreedingSolverBackend.Managed;
-            // Existing developers may still launch with the old path variable;
-            // suggest its location but never override the user's chosen backend.
-            libraryPath = model.LibraryPath ?? Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable);
+            // Keep old explicit overrides; new/default installations resolve
+            // their local packaged file without storing an absolute path.
+            libraryPathOverride = string.IsNullOrWhiteSpace(model.LibraryPath) ? null : model.LibraryPath;
             accuracy = new PathworkAccuracyOptions(model.CorrectedIVs, model.CorrectedPassives);
             libraryInfo = null;
             validationError = null;
@@ -208,7 +231,7 @@ namespace PalCalc.UI.ViewModel.Solver
         {
             if (!CanRun) throw new RustSolverException(ValidationStatus);
             return UseClassic ? new BreedingSolver()
-                : new BreedingSolver(BreedingSolverBackend.Pathwork, libraryPath, accuracy);
+                : new BreedingSolver(BreedingSolverBackend.Pathwork, LibraryPath, accuracy);
         }
     }
 }

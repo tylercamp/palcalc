@@ -32,6 +32,54 @@ public sealed class BackendSettingsTests
     }
 
     [TestMethod]
+    public void PackagedDefaultIsPortableAndExplicitOverrideIsRetained()
+    {
+        var inspected = new List<string>();
+        var vm = new SolverBackendSettingsViewModel(path => { inspected.Add(path); return Compatible(path); },
+            () => "v29", () => @"C:\install-1\Pathwork\palcalc_solver.dll");
+        vm.Load(new SolverBackendSettings()); // Classic must not probe a native file.
+        Assert.IsEmpty(inspected);
+        Assert.IsNull(vm.AsModel.LibraryPath);
+        vm.UsePathwork = true;
+        Assert.AreEqual(@"C:\install-1\Pathwork\palcalc_solver.dll", inspected.Single());
+        Assert.IsTrue(vm.CanRun);
+        Assert.IsNull(vm.AsModel.LibraryPath);
+
+        var relocated = new SolverBackendSettingsViewModel(Compatible, () => "v29",
+            () => @"C:\install-2\Pathwork\palcalc_solver.dll");
+        relocated.Load(vm.AsModel);
+        Assert.AreEqual(@"C:\install-2\Pathwork\palcalc_solver.dll", relocated.LibraryPath);
+        Assert.IsTrue(relocated.CanRun);
+
+        relocated.LibraryPath = @"C:\custom\palcalc_solver.dll";
+        Assert.AreEqual(@"C:\custom\palcalc_solver.dll", relocated.AsModel.LibraryPath);
+        Assert.IsFalse(relocated.CanRun);
+        relocated.ValidateLibrary();
+        Assert.IsTrue(relocated.CanRun);
+
+        relocated.LibraryPath = "";
+        Assert.AreEqual(@"C:\install-2\Pathwork\palcalc_solver.dll", relocated.LibraryPath);
+        Assert.IsNull(relocated.AsModel.LibraryPath);
+        Assert.IsTrue(relocated.CanRun);
+    }
+
+    [TestMethod]
+    public void PackagedNativeDefaultValidatesWithoutAnOverride()
+    {
+        if (Environment.GetEnvironmentVariable("PALCALC_PATHWORK_EXPECT_PACKAGE") != "1")
+            Assert.Inconclusive("Build with a staged native release and set PALCALC_PATHWORK_EXPECT_PACKAGE=1.");
+        var packaged = Path.Combine(AppContext.BaseDirectory, "Pathwork", "palcalc_solver.dll");
+        Assert.IsTrue(File.Exists(packaged), "Native sidecar was not copied to the application output.");
+        var vm = new SolverBackendSettingsViewModel();
+        vm.Load(new SolverBackendSettings { Backend = BreedingSolverBackend.Pathwork });
+        Assert.AreEqual(packaged, vm.LibraryPath);
+        Assert.IsNull(vm.AsModel.LibraryPath);
+        Assert.IsTrue(vm.CanRun, vm.ValidationStatus);
+        Assert.IsTrue(vm.CanUseImproved, vm.ValidationStatus);
+        Assert.AreEqual(BreedingSolverBackend.Pathwork, vm.CreateSolver().Backend);
+    }
+
+    [TestMethod]
     public void SettingsRoundTripAndQueuedSolverIsAnIndependentSnapshot()
     {
         var vm = new SolverBackendSettingsViewModel(Compatible, () => "v29");
