@@ -121,7 +121,7 @@ namespace PalCalc.UI.ViewModel.Solver
                 }
                 catch (RustSolverException e)
                 {
-                    validationError = e.Message;
+                    validationError = e.IsInternalError ? e.Message + " Export CRASHLOG.zip from the Help menu for support." : e.Message;
                 }
             }
 
