@@ -33,10 +33,11 @@ namespace PalCalc.UI.Model
     // and from saved result snapshots (which must not contain a local DLL path).
     public class SolverBackendSettings
     {
-        public BreedingSolverBackend Backend { get; set; } = BreedingSolverBackend.Managed;
+        // Null means automatic packaged-solver selection; explicit historic choices are retained.
+        public BreedingSolverBackend? Backend { get; set; }
         public string LibraryPath { get; set; }
-        public bool CorrectedIVs { get; set; }
-        public bool CorrectedPassives { get; set; }
+        public bool? CorrectedIVs { get; set; }
+        public bool? CorrectedPassives { get; set; }
     }
 
     public class SerializableSolverSettings

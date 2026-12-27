@@ -64,7 +64,7 @@ namespace PalCalc.UI.Persistence.Serialization
             {
                 BackendSettings = value.BackendSettings == null ? new SolverBackendSettings() : new SolverBackendSettings
                 {
-                    Backend = Enum.IsDefined(value.BackendSettings.Backend) ? value.BackendSettings.Backend : PalCalc.Solver.BreedingSolverBackend.Managed,
+                    Backend = value.BackendSettings.Backend is { } backend && Enum.IsDefined(backend) ? backend : null,
                     LibraryPath = value.BackendSettings.LibraryPath,
                     CorrectedIVs = value.BackendSettings.CorrectedIVs,
                     CorrectedPassives = value.BackendSettings.CorrectedPassives,

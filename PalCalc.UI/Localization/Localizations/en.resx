@@ -1311,7 +1311,7 @@ If enabled, Special Cakes will also be considered for passive inheritance, and e
     <value>Solver backend</value>
   </data>
   <data name="LC_SOLVER_BACKEND_CLASSIC" xml:space="preserve">
-    <value>Classic (C#)</value>
+    <value>Use Classic solver (troubleshooting)</value>
   </data>
   <data name="LC_SOLVER_BACKEND_PATHWORK" xml:space="preserve">
     <value>Pathwork (Rust)</value>

@@ -14,7 +14,6 @@
              d:DesignWidth="1000.621">
     <vu:SpacedWrapPanel Orientation="Horizontal" HorizontalSpacing="25" VerticalSpacing="15" HorizontalContentAlignment="{Binding RelativeSource={RelativeSource AncestorType=local:SolverControlsView}, Path=HorizontalContentAlignment}">
         <vu:SpacedWrapPanel.Resources>
-            <BooleanToVisibilityConverter x:Key="BackendVisibility" />
             <GridLength x:Key="SepHeight">5</GridLength>
             <GridLength x:Key="SepWidth">10</GridLength>
 
@@ -35,53 +34,6 @@
                 <Setter Property="VerticalAlignment" Value="Top" />
             </Style>
         </vu:SpacedWrapPanel.Resources>
-
-        <StackPanel MaxWidth="350" IsEnabled="{Binding CanEditSettings}">
-            <TextBlock FontWeight="SemiBold" Text="{itl:LocalizedText LC_SOLVER_BACKEND}" />
-            <StackPanel DataContext="{Binding BackendSettings}">
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,4">
-                    <RadioButton IsChecked="{Binding UseClassic}" Content="{itl:LocalizedText LC_SOLVER_BACKEND_CLASSIC}" Margin="0,0,12,0" />
-                    <RadioButton IsChecked="{Binding UsePathwork}" Content="{itl:LocalizedText LC_SOLVER_BACKEND_PATHWORK}" />
-                </StackPanel>
-
-                <StackPanel Visibility="{Binding UsePathwork, Converter={StaticResource BackendVisibility}}">
-                    <TextBlock Text="{itl:LocalizedText LC_SOLVER_BACKEND_DLL}" />
-                    <DockPanel Margin="0,2,0,3">
-                        <Button DockPanel.Dock="Right" Command="{Binding BrowseLibraryCommand}" Content="…" Margin="4,0,0,0" />
-                        <TextBox Text="{Binding LibraryPath, UpdateSourceTrigger=LostFocus}" MinWidth="160"
-                                 ToolTip="{Binding LibraryPath}" />
-                    </DockPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Command="{Binding ValidateLibraryCommand}" Content="{itl:LocalizedText LC_SOLVER_BACKEND_VALIDATE}" Margin="4,0,0,0" VerticalAlignment="Top" />
-                        <TextBlock Text="{Binding ValidationStatus}" TextWrapping="Wrap" MaxWidth="240" />
-                    </DockPanel>
-
-                    <TextBlock Margin="0,6,0,3" FontWeight="SemiBold" Text="{itl:LocalizedText LC_SOLVER_ACCURACY_PRESET}" />
-                    <RadioButton IsChecked="{Binding LegacyPreset}" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_LEGACY}" />
-                    <RadioButton IsChecked="{Binding ImprovedPreset}" IsEnabled="{Binding CanUseImproved}" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_IMPROVED}" />
-                    <RadioButton IsEnabled="False" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_ADAPTIVE}" ToolTipService.ShowOnDisabled="True"
-                                 ToolTip="{itl:LocalizedText LC_SOLVER_ACCURACY_ADAPTIVE_DESC}" />
-                    <TextBlock Text="{itl:LocalizedText LC_SOLVER_ACCURACY_CUSTOM}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCustomPreset}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <Expander Margin="0,4,0,0" Header="{itl:LocalizedText LC_SOLVER_ACCURACY_ADVANCED}">
-                        <StackPanel Margin="12,3,0,0">
-                            <CheckBox IsChecked="{Binding CorrectedIVs}" IsEnabled="{Binding CanUseCorrectedIVs}" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_IVS}" />
-                            <CheckBox IsChecked="{Binding CorrectedPassives}" IsEnabled="{Binding CanUseCorrectedPassives}" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_PASSIVES}" />
-                            <CheckBox IsEnabled="False" IsChecked="False" Content="{itl:LocalizedText LC_SOLVER_ACCURACY_INTERACTION}" ToolTipService.ShowOnDisabled="True"
-                                      ToolTip="{itl:LocalizedText LC_SOLVER_ACCURACY_ADAPTIVE_DESC}" />
-                        </StackPanel>
-                    </Expander>
-                </StackPanel>
-            </StackPanel>
-        </StackPanel>
 
         <Grid>
             <Grid.RowDefinitions>
@@ -311,5 +263,11 @@
                 <ContentPresenter Style="{StaticResource ContentPresenterTemplate}" Content="{Binding}" />
             </DockPanel>
         </Grid>
+        <StackPanel MaxWidth="290" IsEnabled="{Binding CanEditSettings}">
+            <StackPanel DataContext="{Binding BackendSettings}">
+                <CheckBox IsChecked="{Binding ForceClassic, Mode=TwoWay}" Content="{itl:LocalizedText LC_SOLVER_BACKEND_CLASSIC}" />
+                <TextBlock Margin="0,4,0,0" Text="{Binding ValidationStatus}" TextWrapping="Wrap" />
+            </StackPanel>
+        </StackPanel>
     </vu:SpacedWrapPanel>
 </UserControl>

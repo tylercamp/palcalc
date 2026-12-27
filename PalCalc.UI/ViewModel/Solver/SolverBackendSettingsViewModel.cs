@@ -1,6 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 using PalCalc.Model;
 using PalCalc.Solver;
 using PalCalc.Solver.Rust;
@@ -10,171 +8,112 @@ using System.IO;
 
 namespace PalCalc.UI.ViewModel.Solver
 {
-    /// <summary>Machine-local solver choice. A running job takes an immutable snapshot.</summary>
+    /// <summary>Machine-local troubleshooting preference; a queued job receives an immutable solver snapshot.</summary>
     public sealed class SolverBackendSettingsViewModel : ObservableObject
     {
         private readonly Func<string, PathworkLibraryInfo> inspect;
         private readonly Func<string> dataVersion;
-        private BreedingSolverBackend backend;
-        private string libraryPathOverride;
+        private readonly Func<string, bool> fileExists;
         private readonly string defaultLibraryPath;
-        private PathworkAccuracyOptions accuracy = PathworkAccuracyOptions.Legacy;
+        private readonly bool developerDefault;
+        private BreedingSolverBackend? preferredBackend;
+        private BreedingSolverBackend selectedBackend;
+        private string libraryPathOverride;
+        private bool? correctedIVs;
+        private bool? correctedPassives;
         private PathworkLibraryInfo libraryInfo;
         private string validationError;
 
         public SolverBackendSettingsViewModel(Func<string, PathworkLibraryInfo> inspect = null, Func<string> dataVersion = null,
-            Func<string> defaultLibrary = null)
+            Func<string> defaultLibrary = null, Func<string, bool> fileExists = null)
         {
             this.inspect = inspect ?? RustSolverLibrary.Inspect;
             this.dataVersion = dataVersion ?? (() => PalDB.LoadEmbedded().Version);
+            this.fileExists = fileExists ?? File.Exists;
             defaultLibraryPath = (defaultLibrary ?? DefaultLibraryPath)();
-            ValidateLibraryCommand = new RelayCommand(ValidateLibrary);
-            BrowseLibraryCommand = new RelayCommand(() =>
-            {
-                var dialog = new OpenFileDialog()
-                {
-                    Title = "Choose a trusted Pathwork solver DLL",
-                    Filter = "Native solver DLL (*.dll)|*.dll",
-                    CheckFileExists = true,
-                };
-                if (dialog.ShowDialog(App.Current.MainWindow) == true)
-                {
-                    LibraryPath = dialog.FileName;
-                    ValidateLibrary();
-                }
-            });
+            developerDefault = defaultLibrary == null && !string.Equals(defaultLibraryPath, PackagedLibraryPath(), StringComparison.OrdinalIgnoreCase);
         }
 
         public event Action ConfigurationChanged;
 
-        public IRelayCommand BrowseLibraryCommand { get; }
-        public IRelayCommand ValidateLibraryCommand { get; }
-
-        public bool UseClassic
+        // This is an explicit preference, not the currently active backend. A Classic-only
+        // distribution stays usable with the box unchecked, then automatically uses a
+        // matching native sidecar if one is installed in a later release.
+        public bool ForceClassic
         {
-            get => backend == BreedingSolverBackend.Managed;
-            set { if (value) SetBackend(BreedingSolverBackend.Managed); }
+            get => preferredBackend == BreedingSolverBackend.Managed;
+            set
+            {
+                if (ForceClassic == value) return;
+                preferredBackend = value ? BreedingSolverBackend.Managed : null;
+                ResolveBackend(validate: true);
+                ConfigurationChanged?.Invoke();
+            }
         }
 
-        public bool UsePathwork
-        {
-            get => backend == BreedingSolverBackend.Pathwork;
-            set { if (value) SetBackend(BreedingSolverBackend.Pathwork); }
-        }
+        private static string PackagedLibraryPath() => Path.Combine(AppContext.BaseDirectory, "Pathwork", "palcalc_solver.dll");
+        private static string ManifestPath(string libraryPath) => Path.Combine(Path.GetDirectoryName(libraryPath) ?? "", "release-manifest.json");
 
-        private void SetBackend(BreedingSolverBackend value)
-        {
-            if (backend == value) return;
-            backend = value;
-            if (UsePathwork) ValidateLibrary();
-            NotifyState();
-            ConfigurationChanged?.Invoke();
-        }
-
-        // Use an absolute, application-relative DLL path. Never search the
-        // working directory or PATH for a native library. A developer's old
-        // environment suggestion is used only when no shipped DLL is present.
+        // Never search the working directory or PATH. A developer's environment
+        // override remains possible when no release sidecar is installed. A partial
+        // package takes precedence so a missing release DLL is reported.
         internal static string DefaultLibraryPath()
         {
-            var bundled = Path.Combine(AppContext.BaseDirectory, "Pathwork", "palcalc_solver.dll");
-            if (File.Exists(bundled)) return bundled;
+            var bundled = PackagedLibraryPath();
+            if (File.Exists(bundled) || File.Exists(ManifestPath(bundled))) return bundled;
             var environment = Environment.GetEnvironmentVariable(BreedingSolver.PathworkLibraryEnvironmentVariable);
             return string.IsNullOrWhiteSpace(environment) ? bundled : environment.Trim();
         }
 
-        // Persist only an explicit override, not the installation directory.
-        // Clearing the text returns to this installation's default.
-        public string LibraryPath
-        {
-            get => libraryPathOverride ?? defaultLibraryPath;
-            set
-            {
-                var path = string.IsNullOrWhiteSpace(value) || string.Equals(value.Trim(), defaultLibraryPath, StringComparison.OrdinalIgnoreCase)
-                    ? null : value.Trim();
-                if (libraryPathOverride == path)
-                {
-                    OnPropertyChanged(nameof(LibraryPath));
-                    return;
-                }
-                libraryPathOverride = path;
-                libraryInfo = null;
-                validationError = null;
-                if (UsePathwork && path == null) ValidateLibrary();
-                else NotifyState();
-                ConfigurationChanged?.Invoke();
-            }
-        }
+        public string LibraryPath => libraryPathOverride ?? defaultLibraryPath;
+
+        // Fixed release policy, not a player-facing accuracy choice. The corrected
+        // models are explicit development options pending wider paired validation.
+        private PathworkAccuracyOptions Accuracy => new(
+            correctedIVs ?? PathworkAccuracyOptions.Legacy.CorrectedIVs,
+            correctedPassives ?? PathworkAccuracyOptions.Legacy.CorrectedPassives);
+
+        private bool DeveloperLibrary => libraryPathOverride != null || developerDefault;
+
+        private bool NativeExpected => preferredBackend == BreedingSolverBackend.Pathwork || DeveloperLibrary
+            || fileExists(LibraryPath) || fileExists(ManifestPath(LibraryPath));
+
+        // The distributed release must supply its own versioned data; a developer's
+        // explicit old ABI 1 override may still use the original upload bridge.
+        private bool CompatibleBundle => libraryInfo != null && (libraryInfo.HasBundledData
+            ? libraryInfo.BundleVersion == dataVersion()
+                && string.Equals(libraryInfo.BundleFingerprint, RustGameData.EmbeddedBundleFingerprint, StringComparison.OrdinalIgnoreCase)
+            : DeveloperLibrary);
+
+        public bool CanRun => selectedBackend == BreedingSolverBackend.Managed || (CompatibleBundle
+            && Accuracy.IsSupportedBy(libraryInfo.AccuracyCapabilities));
 
         public string ValidationStatus
         {
             get
             {
-                if (!UsePathwork) return "Classic selected. No native DLL required.";
-                if (libraryInfo == null) return validationError ?? "Choose a trusted DLL and validate it.";
-                var version = $"Pathwork {libraryInfo.Version} (ABI {libraryInfo.AbiVersion}, {(libraryInfo.HasBundledData ? "bundled data" : "legacy data bridge")})";
-                if (!accuracy.IsSupportedBy(libraryInfo.AccuracyCapabilities))
-                    return version + " — selected accuracy options are unavailable. Choose Legacy-compatible or another DLL.";
+                if (ForceClassic) return "Classic solver selected for troubleshooting.";
+                if (selectedBackend == BreedingSolverBackend.Managed) return "Classic solver (native package not installed).";
+                if (libraryInfo == null)
+                    return (validationError ?? "Native solver has not been validated.") + " Use Classic for troubleshooting.";
+                var version = $"Pathwork {libraryInfo.Version} (ABI {libraryInfo.AbiVersion})";
                 if (!CompatibleBundle)
-                    return version + $" — bundle {libraryInfo.BundleVersion} does not match PalCalc database {dataVersion()}. Select a matching DLL or Classic.";
-                return version + " — ready.";
+                    return version + (!libraryInfo.HasBundledData
+                        ? " - native package lacks bundled data."
+                        : $" - bundle {libraryInfo.BundleVersion}/{libraryInfo.BundleFingerprint} does not match PalCalc database {dataVersion()}/{RustGameData.EmbeddedBundleFingerprint}.")
+                        + " Use Classic for troubleshooting.";
+                if (!Accuracy.IsSupportedBy(libraryInfo.AccuracyCapabilities))
+                    return version + " - configured development accuracy options are unavailable. Use Classic for troubleshooting.";
+                return version + " - ready.";
             }
         }
 
-        private bool CompatibleBundle => libraryInfo != null && (!libraryInfo.HasBundledData
-            || (libraryInfo.BundleVersion == dataVersion()
-                && string.Equals(libraryInfo.BundleFingerprint, RustGameData.EmbeddedBundleFingerprint, StringComparison.OrdinalIgnoreCase)));
-        public bool CanRun => UseClassic || (libraryInfo != null
-            && accuracy.IsSupportedBy(libraryInfo.AccuracyCapabilities)
-            && CompatibleBundle);
-        public bool CanUseCorrectedIVs => UsePathwork && libraryInfo != null
-            && libraryInfo.AccuracyCapabilities.HasFlag(PathworkAccuracyCapabilities.CorrectedIVs)
-            && CompatibleBundle;
-        public bool CanUseCorrectedPassives => UsePathwork && libraryInfo != null
-            && libraryInfo.AccuracyCapabilities.HasFlag(PathworkAccuracyCapabilities.CorrectedPassives)
-            && CompatibleBundle;
-        public bool CanUseImproved => CanUseCorrectedIVs && CanUseCorrectedPassives;
-
-        // Presets map directly onto the fine-grained options; there is no separate
-        // stored preset whose flags could drift out of sync.
-        public bool LegacyPreset
+        private void ResolveBackend(bool validate)
         {
-            get => accuracy.IsLegacy;
-            set { if (value) SetAccuracy(PathworkAccuracyOptions.Legacy); }
-        }
-
-        public bool ImprovedPreset
-        {
-            get => accuracy == PathworkAccuracyOptions.Improved;
-            set { if (value && CanUseImproved) SetAccuracy(PathworkAccuracyOptions.Improved); }
-        }
-
-        public bool IsCustomPreset => !LegacyPreset && !ImprovedPreset;
-
-        public bool CorrectedIVs
-        {
-            get => accuracy.CorrectedIVs;
-            set { if (!value || CanUseCorrectedIVs) SetAccuracy(accuracy with { CorrectedIVs = value }); }
-        }
-
-        public bool CorrectedPassives
-        {
-            get => accuracy.CorrectedPassives;
-            set { if (!value || CanUseCorrectedPassives) SetAccuracy(accuracy with { CorrectedPassives = value }); }
-        }
-
-        private void SetAccuracy(PathworkAccuracyOptions value)
-        {
-            if (accuracy == value) return;
-            accuracy = value;
-            NotifyState();
-            ConfigurationChanged?.Invoke();
-        }
-
-        public void ValidateLibrary()
-        {
+            selectedBackend = !ForceClassic && NativeExpected ? BreedingSolverBackend.Pathwork : BreedingSolverBackend.Managed;
             libraryInfo = null;
             validationError = null;
-            if (UsePathwork)
+            if (validate && selectedBackend == BreedingSolverBackend.Pathwork)
             {
                 try
                 {
@@ -185,53 +124,36 @@ namespace PalCalc.UI.ViewModel.Solver
                     validationError = e.Message;
                 }
             }
-            NotifyState();
-        }
 
-        private void NotifyState()
-        {
-            OnPropertyChanged(nameof(UseClassic));
-            OnPropertyChanged(nameof(UsePathwork));
+            OnPropertyChanged(nameof(ForceClassic));
             OnPropertyChanged(nameof(LibraryPath));
             OnPropertyChanged(nameof(ValidationStatus));
             OnPropertyChanged(nameof(CanRun));
-            OnPropertyChanged(nameof(CanUseCorrectedIVs));
-            OnPropertyChanged(nameof(CanUseCorrectedPassives));
-            OnPropertyChanged(nameof(CanUseImproved));
-            OnPropertyChanged(nameof(LegacyPreset));
-            OnPropertyChanged(nameof(ImprovedPreset));
-            OnPropertyChanged(nameof(IsCustomPreset));
-            OnPropertyChanged(nameof(CorrectedIVs));
-            OnPropertyChanged(nameof(CorrectedPassives));
         }
 
         public SolverBackendSettings AsModel => new()
         {
-            Backend = backend,
+            Backend = preferredBackend,
             LibraryPath = libraryPathOverride,
-            CorrectedIVs = accuracy.CorrectedIVs,
-            CorrectedPassives = accuracy.CorrectedPassives,
+            CorrectedIVs = correctedIVs,
+            CorrectedPassives = correctedPassives,
         };
 
         public void Load(SolverBackendSettings model, bool validate = true)
         {
             model ??= new SolverBackendSettings();
-            backend = Enum.IsDefined(model.Backend) ? model.Backend : BreedingSolverBackend.Managed;
-            // Keep old explicit overrides; new/default installations resolve
-            // their local packaged file without storing an absolute path.
+            preferredBackend = model.Backend is { } backend && Enum.IsDefined(backend) ? backend : null;
             libraryPathOverride = string.IsNullOrWhiteSpace(model.LibraryPath) ? null : model.LibraryPath;
-            accuracy = new PathworkAccuracyOptions(model.CorrectedIVs, model.CorrectedPassives);
-            libraryInfo = null;
-            validationError = null;
-            if (validate && UsePathwork) ValidateLibrary();
-            else NotifyState();
+            correctedIVs = model.CorrectedIVs;
+            correctedPassives = model.CorrectedPassives;
+            ResolveBackend(validate);
         }
 
         public BreedingSolver CreateSolver()
         {
             if (!CanRun) throw new RustSolverException(ValidationStatus);
-            return UseClassic ? new BreedingSolver()
-                : new BreedingSolver(BreedingSolverBackend.Pathwork, LibraryPath, accuracy);
+            return selectedBackend == BreedingSolverBackend.Managed ? new BreedingSolver()
+                : new BreedingSolver(BreedingSolverBackend.Pathwork, LibraryPath, Accuracy);
         }
     }
 }

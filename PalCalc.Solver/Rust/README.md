@@ -1,54 +1,61 @@
-# Optional Pathwork solver backend
+# Pathwork solver backend
 
-PalCalc's existing managed solver remains the default. The experimental native
-backend uses the same .NET request, status, cancellation/pause control, and
-result types as the managed solver. A pinned native Windows x64 release can be
-distributed alongside the application, but no native binary is committed to
-this repository or required for a normal Classic-only build.
+PalCalc's first native integration is intended to preserve the existing solver
+controls, ordinary fixed-plan results and save workflows. A pinned native
+Windows x64 release can be distributed beside the application, but a
+Classic-only build does not require the native library.
 
-## Using the packaged solver or a compatible DLL
+## Using the solver
 
-Extract the whole Pathwork-enabled ZIP together. In the solver settings panel:
+Extract the whole Pathwork-enabled ZIP together. A compatible packaged solver is
+selected automatically, with no new accuracy presets or experimental controls.
+The **Use Classic solver (troubleshooting)** checkbox explicitly forces the
+original managed solver. If no native package is installed, Classic is available
+as normal without checking this box. The status text identifies the active
+solver or why validation failed.
 
-- Choose **Classic (C#)** or **Pathwork (Rust)**. Classic remains the default
-  for old installations and does not load any DLL.
-- The default DLL is `Pathwork/palcalc_solver.dll` relative to the application,
-  not the working directory. Selecting Pathwork validates it automatically.
-  Optionally browse for a trusted absolute DLL path and validate it; clearing
-  the field returns to the default. The version, ABI, and bundle/legacy bridge
-  capability are shown. A different DLL requires a restart once a native
-  search has actually loaded a library.
-- Select Legacy-compatible or Improved inheritance accuracy. Advanced options
-  expose corrected IVs and passives individually (Custom if mixed).
-  Adaptive and player interaction costs are visibly disabled because PalCalc
-  does not yet present the conditional plans. Unsupported options prevent a
-  native run, rather than being silently ignored.
+The default native library is 'Pathwork/palcalc_solver.dll' relative to the
+application, never the working directory. A package with a manifest but missing
+DLL, incorrect ABI or mismatched bundled game-data fingerprint is an explicit
+validation failure, not grounds to silently run another algorithm. Choose
+Classic for troubleshooting or install the matching complete package. A failed
+native search is never automatically rerun with Classic.
 
-The choice and any explicit DLL override persist in machine-local application
-settings. The automatic packaged path is not persisted, so moving the extracted
-application or upgrading it does not preserve an obsolete installation path.
-Each queued job captures its own backend and flags. Old result snapshots do
-not claim a backend; new result snapshots record the selected backend and
-accuracy without saving the DLL path. The optional fields are backward
-readable without a storage version bump.
+The automatic selection, Classic troubleshooting override and any historical
+explicit DLL/accuracy preferences are stored as optional machine-local settings.
+Old settings without a backend preference now use the automatic choice; historic
+explicit Classic/Pathwork choices are retained. A packaged path is not stored
+as an absolute path, so relocating the entire extracted application is safe.
+Each queued job captures its own backend and flags; changing the troubleshooting
+checkbox does not alter an in-flight job. Old result snapshots have no claimed
+backend, and new snapshots record the actual backend and accuracy without the
+local library path.
 
-Modern DLLs expose an optional bundled-data entry point; the bridge checks
-version and exact fingerprint of PalCalc's embedded DB/breeding resources,
-maps native ordered internal identities, and rejects mismatched bundles.
-It does not send the full breeding database on each solve. Old ABI 1 DLLs
-without this capability retain the original data-upload path and only support
-the accuracy modes advertised by the DLL. PALCALC_PATHWORK_DLL can suggest
-a path to the UI when the packaged DLL is absent, but does not implicitly
-select the backend. An explicit stored override takes precedence. Direct .NET
-callers may still use:
+The C# user-interface release policy provisionally defaults to legacy-compatible
+accuracy pending broader paired real-save validation of the corrected IV and
+passive models. Verified corrections remain available through the library and
+historic explicit development flags; these are not exposed as user-facing tuning
+knobs. Before enabling either correction by default, compare the resulting
+valid result sets, objective values and performance on representative saves, and
+attribute any differences to independently verified mechanic corrections.
+Adaptive policies, interaction costs and other experimental mechanics are out of
+scope for this first release.
+
+Modern DLLs use immutable native-owned bundled data. The bridge verifies their
+version and exact raw-resource fingerprint against PalCalc, maps native ordered
+internal identities, and does not upload the full breeding database on each
+solve. A normal packaged DLL must provide that bundle. Older ABI 1 libraries
+remain available on an explicit development path via the original upload
+bridge. To test a trusted developer DLL without a packaged sidecar, set
+PALCALC_PATHWORK_DLL; stored explicit development paths remain readable and take
+precedence. Direct .NET callers may still opt into any supported accuracy flags:
 
     var solver = new BreedingSolver(BreedingSolverBackend.Pathwork, absoluteDllPath,
         PathworkAccuracyOptions.Improved);
     var result = solver.Solve(request, controller);
 
-The parameterless constructor is managed; FromEnvironment() remains an
-explicit opt-in helper for non-UI callers and native tests. There is no
-automatic retry with a different backend after an error.
+The parameterless library constructor is managed; FromEnvironment() is an
+explicit opt-in helper for non-UI callers and native tests.
 
 ## Building and publishing a pinned release
 
@@ -108,7 +115,7 @@ test uses the real app-relative copied DLL with no settings override.
 
 ## Scope
 
-- The DLL uses ordinary fixed-plan results; the additive accuracy selection
+- The DLL uses ordinary fixed-plan results; the internal accuracy flags
   enables the verified v29 threshold IV and projected passive inheritance
   models, not adaptive policies or remaining experimental mechanics.
 - New DLLs reuse native-owned immutable tables and ordered identities returned

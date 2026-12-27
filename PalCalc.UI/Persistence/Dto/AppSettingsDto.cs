@@ -34,10 +34,10 @@ namespace PalCalc.UI.Persistence.Dto
 
     internal sealed class SolverBackendSettingsDto
     {
-        public BreedingSolverBackend Backend { get; init; }
+        public BreedingSolverBackend? Backend { get; init; }
         public string LibraryPath { get; init; }
-        public bool CorrectedIVs { get; init; }
-        public bool CorrectedPassives { get; init; }
+        public bool? CorrectedIVs { get; init; }
+        public bool? CorrectedPassives { get; init; }
     }
 
     [JsonObject(ItemRequired = Required.Always)]
