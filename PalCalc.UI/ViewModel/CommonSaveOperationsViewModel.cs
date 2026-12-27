@@ -178,7 +178,19 @@ namespace PalCalc.UI.ViewModel
                 // subsequent consumers from retrying the same failed load and showing it again.
                 if (cachedSave == null) return;
 
-                File.WriteAllText(sfd.FileName, PalCSVExporter.Export(cachedSave, GameSettingsViewModel.Load(selectedSave.Value).ModelObject));
+                var csv = PalCSVExporter.Export(cachedSave, GameSettingsViewModel.Load(selectedSave.Value).ModelObject);
+
+                try
+                {
+                    // (`Encoding.UTF8` adds a BOM, which Excel needs to show non-English names properly)
+                    File.WriteAllText(sfd.FileName, csv, Encoding.UTF8);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // most likely the previous export is still open in Excel, which locks the file
+                    logger.Warning(e, "unable to write CSV file");
+                    AdonisMessageBox.Show(App.Current.MainWindow, LocalizationCodes.LC_EXPORT_SAVE_CSV_FAILED.Bind().Value, caption: "");
+                }
             }
         }
         private bool CanExportSaveCsv() => selectedSave?.Value?.IsValid == true;

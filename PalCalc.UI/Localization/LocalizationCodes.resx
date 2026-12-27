@@ -880,6 +880,9 @@
   <data name="LC_EXPORT_SAVE_CSV_DESCRIPTION" xml:space="preserve">
     <value />
   </data>
+  <data name="LC_EXPORT_SAVE_CSV_FAILED" xml:space="preserve">
+    <value />
+  </data>
   <data name="LC_SETTINGS_PALBOX_TAB_SIZE" xml:space="preserve">
     <value />
   </data>

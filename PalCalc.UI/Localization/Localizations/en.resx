@@ -379,6 +379,9 @@ Please find the generated ZIP file to send with any support questions:
   <data name="LC_EXPORT_SAVE_CSV_DESCRIPTION" xml:space="preserve">
     <value>Exports all pals in your save file to a CSV spreadsheet.</value>
   </data>
+  <data name="LC_EXPORT_SAVE_CSV_FAILED" xml:space="preserve">
+    <value>Could not save the CSV file. If it's open in another program, close it and try again.</value>
+  </data>
   <data name="LC_EXPORT_SAVE_DESCRIPTION" xml:space="preserve">
     <value>Exports all known Palworld files for the selected save as a ZIP.</value>
   </data>

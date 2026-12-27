@@ -23,8 +23,9 @@ namespace PalCalc.UI.Model.CSV
                 headerParts.AddRange(cols);
             }
 
-            // don't just use ',' - regions use ';' instead
-            var separator = CultureInfo.CurrentUICulture.TextInfo.ListSeparator.Trim();
+            // don't just use ',' - some regions use ';' instead. Excel goes by the Windows region setting, so we need
+            // `CurrentCulture` rather than `CurrentUICulture` (the display language)
+            var separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator.Trim();
             var lines = new List<string>
             {
                 string.Join(separator, headerParts)
