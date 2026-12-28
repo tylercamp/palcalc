@@ -128,9 +128,13 @@ internal sealed class InitialPalBuilder(
         Func<Pal, bool> withinBreedingSteps
     )
     {
+        // Only the owned pals which made it this far count. If all of the ones we have for a species were filtered
+        // out (e.g. too many irrelevant passives), catching a wild one is still worth considering.
+        var usableOwnedPals = initialContent.Select(reference => reference.Pal).ToHashSet();
+
         initialContent.AddRange(
             settings.AllowedWildPals
-                .Where(p => !settings.OwnedPals.Any(instance => instance.Pal == p))
+                .Where(p => !usableOwnedPals.Contains(p))
                 // we're being asked to find a breeding path to the target pal, don't consider catching a wild one
                 .Where(p => p != target.Pal)
                 .Where(withinBreedingSteps)
