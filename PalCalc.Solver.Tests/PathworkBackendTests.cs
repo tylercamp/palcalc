@@ -136,6 +136,42 @@ public sealed class PathworkBackendTests
     }
 
     [TestMethod]
+    public void TwoSurgeryOperationsCountGoldOnceWithinBudget()
+    {
+        var native = NativeSolver();
+        var passives = DB.SurgeryPassiveSkills.Where(p => p.SurgeryCost > 0).Take(2).ToArray();
+        var budget = passives.Sum(p => p.SurgeryCost);
+        var owned = SolverTestScenario.Owned("Wixen Noct", PalGender.FEMALE);
+        var target = new PalSpecifier
+        {
+            Pal = owned.Pal,
+            RequiredPassives = passives.ToList(),
+        };
+
+        foreach (var solver in new[] { new BreedingSolver(), native })
+        {
+            foreach (var limit in new[] { budget, budget - 1 })
+            {
+                var settings = SolverTestScenario.Solver([owned],
+                    maxBreedingSteps: 0, maxSolverIterations: 1,
+                    maxSurgeryCost: limit, allowedSurgeryPassives: passives,
+                    trainPals: false).Settings;
+                var results = solver.Solve(new BreedingSolverRequest(target, settings),
+                    new SolverStateController()).Results;
+                if (limit == budget)
+                {
+                    Assert.IsTrue(results.Count > 0, $"{solver.Backend}: no result at exact budget");
+                    Assert.IsTrue(results.All(r => r.TotalCost == budget && target.IsSatisfiedBy(r)));
+                }
+                else
+                {
+                    Assert.AreEqual(0, results.Count, $"{solver.Backend}: exceeded surgery budget");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     public void PauseResumeAndCancellationThroughPublicEntryPoint()
     {
         var native = NativeSolver();

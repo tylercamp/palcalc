@@ -44,13 +44,19 @@ public sealed class NativeCrashSupportTests
             Directory.CreateDirectory("data");
             Directory.CreateDirectory("log");
             File.WriteAllText(Path.Combine("data", "settings.json"), "{}");
-            File.WriteAllText(Path.Combine("log", "log.txt"), "synthetic Pathwork log");
+            // Keep the active log open for writing throughout export, as Serilog does.
+            using var writer = new FileStream(Path.Combine("log", "log.txt"),
+                FileMode.Create, FileAccess.Write, FileShare.Read);
+            writer.Write(System.Text.Encoding.UTF8.GetBytes("synthetic Pathwork log"));
+            writer.Flush();
             var output = Path.Combine(workspace.FullName, "CRASHLOG.zip");
             var failure = new RustSolverException("internal", new RustDiagnostic("panic", "test panic", "pcs_solve"));
             Assert.AreEqual(output, CrashSupport.PrepareSupportFile(output, nativeFailure: failure));
             using var archive = ZipFile.OpenRead(output);
             Assert.IsNotNull(archive.GetEntry("settings.json"));
-            using var log = new StreamReader(archive.GetEntry("logs/log.txt")!.Open());
+            var logEntry = archive.GetEntry("logs/log.txt");
+            Assert.IsNotNull(logEntry, "The active log must be included in the support ZIP.");
+            using var log = new StreamReader(logEntry.Open());
             Assert.AreEqual("synthetic Pathwork log", log.ReadToEnd());
             using var json = JsonDocument.Parse(archive.GetEntry("native-diagnostic.json")!.Open());
             Assert.AreEqual("test panic", json.RootElement.GetProperty("diagnostic").GetProperty("message").GetString());
